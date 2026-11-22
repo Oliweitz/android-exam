@@ -1,149 +1,77 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
+    android:background="?android:attr/colorBackground"
     tools:context=".MainActivity">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/toolbar"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:theme="@style/ThemeOverlay.ExamApplication.Toolbar"
-        app:popupTheme="@style/ThemeOverlay.ExamApplication.Toolbar"
-        app:title="@string/student_title"
-        app:titleTextColor="@color/blue_primary" />
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="32dp"
+        android:paddingVertical="24dp">
 
-    <ScrollView
-        android:id="@+id/scroll_view"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
-
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
+            android:fontFamily="sans-serif-light"
+            android:letterSpacing="0.08"
+            android:text="@string/placeholder_title"
+            android:textColor="?attr/colorPrimary"
+            android:textSize="56sp" />
 
-            <EditText
-                android:id="@+id/input_first"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/label_first_number"
-                android:imeOptions="actionNext"
-                android:importantForAutofill="no"
-                android:inputType="numberDecimal|numberSigned"
-                android:maxLines="1"
-                android:textColor="@color/blue_primary"
-                android:textColorHint="@color/blue_secondary"
-                android:textSize="18sp"
-                tools:targetApi="o" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:letterSpacing="0.32"
+            android:text="@string/placeholder_subtitle"
+            android:textColor="?attr/colorSecondary"
+            android:textSize="13sp" />
 
-            <EditText
-                android:id="@+id/input_second"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:hint="@string/label_second_number"
-                android:imeOptions="actionDone"
-                android:importantForAutofill="no"
-                android:inputType="numberDecimal|numberSigned"
-                android:maxLines="1"
-                android:textColor="@color/blue_primary"
-                android:textColorHint="@color/blue_secondary"
-                android:textSize="18sp"
-                tools:targetApi="o" />
+        <View
+            android:layout_width="48dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="28dp"
+            android:background="?attr/colorPrimary" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/label_operation"
-                android:textColor="@color/blue_primary"
-                android:textSize="16sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:gravity="center"
+            android:text="@string/placeholder_tagline"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="16sp" />
 
-            <RadioGroup
-                android:id="@+id/operation_group"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/placeholder_status"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp" />
 
-                <RadioButton
-                    android:id="@+id/operation_add"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:checked="true"
-                    android:gravity="center"
-                    android:text="@string/operation_add"
-                    android:textColor="@color/blue_primary"
-                    android:textSize="18sp" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="40dp"
+            android:text="@string/placeholder_phase"
+            android:textColor="?attr/colorSecondary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
-                <RadioButton
-                    android:id="@+id/operation_subtract"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/operation_subtract"
-                    android:textColor="@color/blue_primary"
-                    android:textSize="18sp" />
-
-                <RadioButton
-                    android:id="@+id/operation_multiply"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/operation_multiply"
-                    android:textColor="@color/blue_primary"
-                    android:textSize="18sp" />
-
-                <RadioButton
-                    android:id="@+id/operation_divide"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="@string/operation_divide"
-                    android:textColor="@color/blue_primary"
-                    android:textSize="18sp" />
-            </RadioGroup>
-
-            <Button
-                android:id="@+id/calculate_button"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/calculate"
-                android:textAllCaps="false"
-                android:textColor="@color/blue_primary"
-                android:textSize="18sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:text="@string/result_label"
-                android:textColor="@color/blue_primary"
-                android:textSize="16sp" />
-
-            <TextView
-                android:id="@+id/result_value"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:breakStrategy="simple"
-                android:maxLines="3"
-                android:text="@string/result_placeholder"
-                android:textColor="@color/blue_primary"
-                android:textSize="24sp" />
-        </LinearLayout>
-    </ScrollView>
-</LinearLayout>
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/student_title"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp" />
+    </LinearLayout>
+</FrameLayout>
