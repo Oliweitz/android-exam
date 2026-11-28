@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stage_badge">声场 · STAGE</string>
+    <string name="stage_no_track">还没有开始</string>
+    <string name="stage_no_track_body">选择一首本地音乐，或先用内置演示曲感受画布。</string>
+    <string name="stage_try_demo">试试演示曲</string>
+    <string name="stage_choose_music">选择音乐</string>
+    <string name="stage_capture">截图</string>
+    <string name="stage_workshop">工坊</string>
+    <string name="stage_mic">麦克风</string>
+    <string name="stage_source_playing">模拟音频 · 播放声场</string>
+    <string name="stage_source_mic">模拟音频 · 麦克风</string>
+    <string name="stage_capture_saved">已存入作品库</string>
+    <string name="stage_capture_failed">保存失败，请重试</string>
+    <string name="stage_mic_unavailable">麦克风被占用，稍后再试</string>
+    <string name="stage_play">播放</string>
+    <string name="stage_pause">暂停</string>
+    <string name="stage_prev">上一首</string>
+    <string name="stage_next">下一首</string>
+    <string name="stage_canvas_desc">实时音频可视化画布</string>
+    <string name="stage_time_zero">0:00</string>
+    <string name="stage_style_breathing">呼吸线</string>
+    <string name="stage_style_ridge">频谱山</string>
+    <string name="stage_style_nebula">星尘</string>
+    <string name="stage_style_halo">环形</string>
+    <string name="stage_palette_aurora">极光</string>
+    <string name="stage_palette_ember">余烬</string>
+    <string name="stage_palette_ocean">深海</string>
+    <string name="stage_palette_mono">墨白</string>
+    <string name="stage_palette_neon">霓虹</string>
+</resources>

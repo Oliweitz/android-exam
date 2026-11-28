@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_main"
+    app:startDestination="@id/nav_stage">
+
+    <fragment
+        android:id="@+id/nav_stage"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage.StageFragment"
+        android:label="@string/nav_stage">
+        <action
+            android:id="@+id/action_stage_to_library"
+            app:destination="@id/nav_library"
+            app:launchSingleTop="true" />
+        <action
+            android:id="@+id/action_stage_to_workshop"
+            app:destination="@id/nav_workshop" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_library"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.library.LibraryFragment"
+        android:label="@string/nav_library">
+        <action
+            android:id="@+id/action_library_to_stage"
+            app:destination="@id/nav_stage"
+            app:launchSingleTop="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_gallery"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.gallery.GalleryFragment"
+        android:label="@string/nav_gallery">
+        <action
+            android:id="@+id/action_gallery_to_stage"
+            app:destination="@id/nav_stage"
+            app:launchSingleTop="true" />
+        <action
+            android:id="@+id/action_gallery_to_artwork"
+            app:destination="@id/nav_artwork" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_settings"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.settings.SettingsFragment"
+        android:label="@string/nav_settings" />
+
+    <fragment
+        android:id="@+id/nav_workshop"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage.WorkshopFragment"
+        android:label="@string/stage_workshop">
+        <argument
+            android:name="presetId"
+            android:defaultValue="@null"
+            app:argType="string"
+            app:nullable="true" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_artwork"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.gallery.ArtworkDetailFragment"
+        android:label="@string/nav_gallery">
+        <argument
+            android:name="artworkId"
+            android:defaultValue="-1"
+            app:argType="long" />
+        <deepLink app:uri="echocanvas://artwork/{artworkId}" />
+    </fragment>
+
+</navigation>

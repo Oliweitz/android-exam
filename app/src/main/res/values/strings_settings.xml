@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">设置</string>
+    <string name="settings_subtitle">外观、权限与数据都留在本机</string>
+
+    <string name="settings_section_appearance">外观</string>
+    <string name="settings_theme">主题</string>
+    <string name="settings_reduced_motion">减少动效</string>
+    <string name="settings_reduced_motion_desc">静态或低动效画布，降低眩晕与功耗</string>
+    <string name="settings_quality">画质</string>
+    <string name="settings_theme_dialog_title">选择主题</string>
+    <string name="settings_quality_dialog_title">选择画质</string>
+
+    <string name="settings_section_permissions">权限</string>
+    <string name="settings_music_permission">本地音乐</string>
+    <string name="settings_mic_permission">麦克风</string>
+
+    <string name="settings_section_storage">存储</string>
+    <string name="settings_storage_usage">作品缓存：%1$s</string>
+    <string name="settings_clean_storage">清理作品缓存</string>
+    <string name="settings_clean_done">缓存已清理</string>
+
+    <string name="settings_section_about">关于</string>
+    <string name="settings_version">版本</string>
+    <string name="settings_team">团队</string>
+    <string name="settings_licenses">开源许可</string>
+    <string name="settings_privacy">隐私说明</string>
+    <string name="settings_diagnostics">诊断信息（Debug）</string>
+
+    <string name="settings_team_message">杨文才 · 实时图形与视觉体验\n侍家豪 · 音频引擎与媒体服务\n罗政 · 数据平台与作品系统\n李怀钦 · 应用装配与体验交付</string>
+    <string name="settings_privacy_message">音频文件只在本机读取，不上传服务器。\n麦克风数据实时分析、用完即弃；只有你按下麦克风时才会被使用。\n作品与预设保存在应用私有目录，可随时删除。</string>
+    <string name="settings_licenses_message">AndroidX / Material Components / Navigation / Media3 / Kotlin Coroutines\n均已按 Apache License 2.0 使用。</string>
+    <string name="settings_diagnostics_message">音源：%1$s\n播放：%2$s\n曲库：%3$d 首\n作品：%4$d 件\n减少动效：%5$s\n画质：%6$s</string>
+</resources>

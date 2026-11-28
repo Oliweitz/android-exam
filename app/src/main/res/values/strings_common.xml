@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_stage">声场</string>
+    <string name="nav_library">乐库</string>
+    <string name="nav_gallery">作品</string>
+    <string name="nav_settings">设置</string>
+
+    <string name="action_cancel">取消</string>
+    <string name="action_ok">好</string>
+    <string name="action_back">返回</string>
+
+    <string name="mini_player_idle">未在播放</string>
+
+    <string name="permission_granted">已授权</string>
+    <string name="permission_denied">未授权</string>
+    <string name="action_open_system_settings">去系统设置</string>
+</resources>

@@ -1,29 +1,78 @@
-<resources>
-    <style name="Base.Theme.ExamApplication" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/blue_primary</item>
-        <item name="colorOnPrimary">@color/white</item>
-        <item name="colorSecondary">@color/blue_secondary</item>
-        <item name="colorOnSecondary">@color/white</item>
-        <item name="colorSurface">@color/white</item>
-        <item name="colorOnSurface">@color/blue_primary</item>
-        <item name="colorSurfaceVariant">@color/white</item>
-        <item name="colorOnSurfaceVariant">@color/blue_secondary</item>
-        <item name="colorError">@color/blue_secondary</item>
-        <item name="android:textColorPrimary">@color/blue_primary</item>
-        <item name="android:textColorSecondary">@color/blue_secondary</item>
-        <item name="android:textColorTertiary">@color/blue_secondary</item>
-        <item name="android:windowBackground">@color/white</item>
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 设计 token 由李怀钦（D）统一维护；画布配色是 Kotlin 常量，不进 UI 主题。 -->
+    <style name="Base.Theme.EchoCanvas" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/on_primary</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/secondary</item>
+        <item name="colorOnSecondary">@color/on_secondary</item>
+        <item name="colorSecondaryContainer">@color/secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/on_secondary_container</item>
+        <item name="colorSurface">@color/surface</item>
+        <item name="colorOnSurface">@color/on_surface</item>
+        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/on_surface_variant</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/on_error</item>
+
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:windowBackground">@color/surface</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/light_system_bars</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/light_system_bars</item>
     </style>
 
-    <style name="Theme.ExamApplication" parent="Base.Theme.ExamApplication" />
+    <style name="Theme.EchoCanvas" parent="Base.Theme.EchoCanvas" />
 
-    <style name="ThemeOverlay.ExamApplication.Toolbar" parent="ThemeOverlay.AppCompat.Light">
-        <item name="colorControlNormal">@color/blue_primary</item>
-        <item name="colorOnSurface">@color/blue_primary</item>
-        <item name="colorOnSurfaceVariant">@color/blue_secondary</item>
-        <item name="android:textColorPrimary">@color/blue_primary</item>
+    <style name="Theme.EchoCanvas.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/canvas_ink</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.EchoCanvas</item>
     </style>
+
+    <style name="TextAppearance.EchoCanvas.Display" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textSize">32sp</item>
+    </style>
+
+    <style name="TextAppearance.EchoCanvas.Title" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+
+    <style name="TextAppearance.EchoCanvas.Body" parent="TextAppearance.Material3.BodyMedium" />
+
+    <style name="TextAppearance.EchoCanvas.Caption" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:letterSpacing">0.08</item>
+    </style>
+
+    <style name="TextAppearance.EchoCanvas.Section" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:letterSpacing">0.10</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <style name="Widget.EchoCanvas.Card" parent="Widget.Material3.CardView.Filled">
+        <item name="cardCornerRadius">@dimen/radius_lg</item>
+        <item name="cardElevation">0dp</item>
+        <item name="cardBackgroundColor">?attr/colorSurface</item>
+        <item name="strokeColor">?attr/colorOutline</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <!-- 深色画布上的筛选 Chip：与 UI 主题解耦，避免浅色主题下白底压住画面。 -->
+    <style name="Widget.EchoCanvas.CanvasChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipBackgroundColor">@color/canvas_chip_bg</item>
+        <item name="android:textColor">@color/canvas_chip_text</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="chipMinHeight">34dp</item>
+        <item name="ensureMinTouchTargetSize">true</item>
+    </style>
+
 </resources>
