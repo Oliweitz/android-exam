@@ -1,10 +1,4 @@
 <resources>
     <string name="app_name">声绘 EchoCanvas</string>
-    <string name="student_title">杨文才 2024110144</string>
-
-    <string name="placeholder_title">声绘</string>
-    <string name="placeholder_subtitle">ECHOCANVAS</string>
-    <string name="placeholder_tagline">把每一首歌，画成一条会呼吸的线</string>
-    <string name="placeholder_phase">Phase 0 · 项目基线</string>
-    <string name="placeholder_status">计算器已移除，依赖与权限已就绪</string>
+    <string name="app_tagline">把每一首歌，画成一条会呼吸的线</string>
 </resources>

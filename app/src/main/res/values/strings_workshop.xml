@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workshop_placeholder">创作工坊由杨文才（B）实现：参数滑杆、实时预览与预设保存。\n这里先保留页面入口，保证导航无死路。</string>
+    <string name="workshop_preset_id">预设：%1$s</string>
+</resources>

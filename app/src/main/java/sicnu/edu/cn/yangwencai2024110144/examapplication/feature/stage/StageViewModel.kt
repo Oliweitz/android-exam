@@ -1,0 +1,220 @@
+package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage
+
+import android.graphics.Bitmap
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import sicnu.edu.cn.yangwencai2024110144.examapplication.app.AppContainer
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioFrameSource
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceArbiter
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceType
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.PlaybackController
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.ArtworkRepository
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.LibraryRepository
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.PresetRepository
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.SettingsRepository
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.CaptureMeta
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PaletteId
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualPreset
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualStyle
+
+sealed interface StageEvent {
+    data object CaptureSaved : StageEvent
+    data object CaptureFailed : StageEvent
+    data object MicBusy : StageEvent
+}
+
+/**
+ * 声场页装配层：把播放状态、音频帧、预设与截图串起来。
+ * 不直接改任何模块内部状态，只调用契约方法。
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StageViewModel(
+    private val playback: PlaybackController,
+    private val library: LibraryRepository,
+    private val playbackFrames: AudioFrameSource,
+    private val micFrames: AudioFrameSource,
+    private val arbiter: AudioSourceArbiter,
+    private val presets: PresetRepository,
+    private val artworks: ArtworkRepository,
+    settings: SettingsRepository,
+    private val savedState: SavedStateHandle
+) : ViewModel() {
+
+    val playbackState: StateFlow<PlaybackState> = playback.state
+
+    private val _params = MutableStateFlow(
+        VisualParams(
+            style = savedState.get<String>(KEY_STYLE)
+                ?.let { runCatching { VisualStyle.valueOf(it) }.getOrNull() }
+                ?: VisualStyle.BREATHING_LINE,
+            palette = savedState.get<String>(KEY_PALETTE)
+                ?.let { runCatching { PaletteId.valueOf(it) }.getOrNull() }
+                ?: PaletteId.AURORA
+        )
+    )
+    val params: StateFlow<VisualParams> = _params.asStateFlow()
+
+    val micActive: StateFlow<Boolean> = arbiter.active
+        .map { it == AudioSourceType.MIC }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    val frames: StateFlow<AudioFrame?> = arbiter.active
+        .flatMapLatest { active ->
+            if (active == AudioSourceType.MIC) micFrames.frames else playbackFrames.frames
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    val reducedMotion: StateFlow<Boolean> = settings.settings
+        .map { it.reducedMotion }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    private val _events = MutableSharedFlow<StageEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<StageEvent> = _events.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            if (savedState.get<String>(KEY_STYLE) != null) return@launch
+            val lastPresetId = settings.settings.value.lastPresetId
+            val preset = lastPresetId?.let { presets.get(it) }
+                ?: presets.observeAll().first().firstOrNull()
+            if (preset != null) applyParams(preset.params)
+        }
+    }
+
+    /** 页面可见时才产生帧；退回后台立刻停掉，避免无谓功耗。 */
+    fun startFrames() {
+        playbackFrames.start()
+        if (arbiter.active.value == AudioSourceType.MIC) micFrames.start()
+    }
+
+    fun stopFrames() {
+        playbackFrames.stop()
+        micFrames.stop()
+    }
+
+    fun applyStyle(style: VisualStyle) = applyParams(_params.value.copy(style = style))
+
+    fun applyPalette(palette: PaletteId) = applyParams(_params.value.copy(palette = palette))
+
+    fun applyPreset(preset: VisualPreset) = applyParams(preset.params)
+
+    fun playPause() = playback.playPause()
+
+    fun next() = playback.next()
+
+    fun previous() = playback.previous()
+
+    fun seekTo(positionMs: Long) = playback.seekTo(positionMs)
+
+    fun playDemo() {
+        viewModelScope.launch {
+            val tracks = library.refreshLibrary().getOrNull().orEmpty()
+            val demo = tracks.firstOrNull { it.mediaId == Track.DEMO_MEDIA_ID }
+                ?: tracks.firstOrNull()
+                ?: return@launch
+            releaseMic()
+            playback.setQueue(listOf(demo), 0)
+        }
+    }
+
+    fun toggleMic() {
+        if (arbiter.active.value == AudioSourceType.MIC) {
+            releaseMic()
+            return
+        }
+        if (arbiter.request(AudioSourceType.MIC)) {
+            micFrames.start()
+        } else {
+            _events.tryEmit(StageEvent.MicBusy)
+        }
+    }
+
+    fun capture(bitmap: Bitmap?) {
+        if (bitmap == null) {
+            _events.tryEmit(StageEvent.CaptureFailed)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val state = playback.state.value
+                artworks.capture(
+                    bitmap,
+                    CaptureMeta(
+                        title = state.current?.title ?: "无声之绘",
+                        presetId = null,
+                        params = _params.value,
+                        track = state.current,
+                        positionMs = state.positionMs
+                    )
+                )
+            }.onSuccess {
+                _events.tryEmit(StageEvent.CaptureSaved)
+            }.onFailure {
+                _events.tryEmit(StageEvent.CaptureFailed)
+            }
+        }
+    }
+
+    private fun releaseMic() {
+        micFrames.stop()
+        arbiter.release(AudioSourceType.MIC)
+    }
+
+    private fun applyParams(newParams: VisualParams) {
+        val clamped = newParams.clamped()
+        _params.value = clamped
+        savedState[KEY_STYLE] = clamped.style.name
+        savedState[KEY_PALETTE] = clamped.palette.name
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        playbackFrames.stop()
+        micFrames.stop()
+        arbiter.release(AudioSourceType.MIC)
+    }
+
+    companion object {
+        private const val STOP_TIMEOUT_MS = 5_000L
+        private const val KEY_STYLE = "stage_style"
+        private const val KEY_PALETTE = "stage_palette"
+
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                StageViewModel(
+                    playback = container.playback,
+                    library = container.library,
+                    playbackFrames = container.playbackFrames,
+                    micFrames = container.micFrames,
+                    arbiter = container.audioArbiter,
+                    presets = container.presets,
+                    artworks = container.artworks,
+                    settings = container.settings,
+                    savedState = createSavedStateHandle()
+                )
+            }
+        }
+    }
+}

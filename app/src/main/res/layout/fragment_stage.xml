@@ -1,0 +1,335 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/canvas_ink"
+    tools:context=".feature.stage.StageFragment">
+
+    <sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage.StageCanvasView
+        android:id="@+id/stage_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingTop="@dimen/spacing_md"
+        android:paddingBottom="@dimen/spacing_sm">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.18"
+            android:text="@string/stage_badge"
+            android:textAppearance="@style/TextAppearance.EchoCanvas.Caption"
+            android:textColor="@color/aurora_teal" />
+
+        <TextView
+            android:id="@+id/stage_track_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/stage_no_track"
+            android:textColor="@color/canvas_on"
+            android:textSize="26sp"
+            android:fontFamily="sans-serif-light"
+            android:letterSpacing="0.04" />
+
+        <TextView
+            android:id="@+id/stage_track_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/app_tagline"
+            android:textAppearance="@style/TextAppearance.EchoCanvas.Caption"
+            android:textColor="@color/canvas_on_variant" />
+
+        <TextView
+            android:id="@+id/stage_source_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:background="@drawable/bg_source_pill"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:text="@string/stage_source_playing"
+            android:textAppearance="@style/TextAppearance.EchoCanvas.Caption"
+            android:textColor="@color/canvas_on_variant" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/stage_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/spacing_xl"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/stage_no_track"
+            android:textColor="@color/canvas_on"
+            android:textSize="22sp"
+            android:fontFamily="sans-serif-light" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:gravity="center"
+            android:text="@string/stage_no_track_body"
+            android:textAppearance="@style/TextAppearance.EchoCanvas.Body"
+            android:textColor="@color/canvas_on_variant" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_stage_demo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_lg"
+            android:text="@string/stage_try_demo"
+            android:textAllCaps="false"
+            app:cornerRadius="@dimen/radius_lg" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_stage_choose"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:text="@string/stage_choose_music"
+            android:textAllCaps="false"
+            android:textColor="@color/canvas_on_variant" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/stage_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@color/canvas_panel"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/screen_padding"
+        android:paddingTop="@dimen/spacing_md"
+        android:paddingBottom="@dimen/spacing_md">
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:scrollbars="none">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/style_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_style_breathing"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_style_breathing" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_style_ridge"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_style_ridge" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_style_nebula"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_style_nebula" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_style_halo"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_style_halo" />
+            </com.google.android.material.chip.ChipGroup>
+        </HorizontalScrollView>
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:scrollbars="none">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/palette_chips"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:selectionRequired="true"
+                app:singleLine="true"
+                app:singleSelection="true">
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_palette_aurora"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_palette_aurora" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_palette_ember"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_palette_ember" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_palette_ocean"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_palette_ocean" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_palette_mono"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_palette_mono" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chip_palette_neon"
+                    style="@style/Widget.EchoCanvas.CanvasChip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/stage_palette_neon" />
+            </com.google.android.material.chip.ChipGroup>
+        </HorizontalScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/stage_position"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="40dp"
+                android:text="@string/stage_time_zero"
+                android:textAppearance="@style/TextAppearance.EchoCanvas.Caption"
+                android:textColor="@color/canvas_on_variant" />
+
+            <SeekBar
+                android:id="@+id/stage_seek"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:progressBackgroundTint="#33FFFFFF"
+                android:progressTint="@color/aurora_teal"
+                android:thumbTint="@color/aurora_teal" />
+
+            <TextView
+                android:id="@+id/stage_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="40dp"
+                android:gravity="end"
+                android:text="@string/stage_time_zero"
+                android:textAppearance="@style/TextAppearance.EchoCanvas.Caption"
+                android:textColor="@color/canvas_on_variant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btn_prev"
+                android:layout_width="@dimen/touch_target"
+                android:layout_height="@dimen/touch_target"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/stage_prev"
+                android:src="@drawable/ic_prev"
+                app:tint="@color/canvas_on" />
+
+            <ImageButton
+                android:id="@+id/btn_play_pause"
+                android:layout_width="@dimen/transport_size"
+                android:layout_height="@dimen/transport_size"
+                android:layout_marginHorizontal="@dimen/spacing_lg"
+                android:background="@drawable/bg_transport"
+                android:contentDescription="@string/stage_play"
+                android:src="@drawable/ic_play"
+                app:tint="@color/canvas_on" />
+
+            <ImageButton
+                android:id="@+id/btn_next"
+                android:layout_width="@dimen/touch_target"
+                android:layout_height="@dimen/touch_target"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/stage_next"
+                android:src="@drawable/ic_next"
+                app:tint="@color/canvas_on" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_capture"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/stage_capture"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on"
+                app:icon="@drawable/ic_capture"
+                app:iconTint="@color/canvas_on" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_workshop"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/stage_workshop"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on"
+                app:icon="@drawable/ic_settings"
+                app:iconTint="@color/canvas_on" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_mic"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/stage_mic"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on"
+                app:icon="@drawable/ic_mic"
+                app:iconTint="@color/canvas_on" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>
