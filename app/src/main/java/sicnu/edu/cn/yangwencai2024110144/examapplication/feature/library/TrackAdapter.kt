@@ -8,6 +8,9 @@ import androidx.recyclerview.widget.RecyclerView
 import sicnu.edu.cn.yangwencai2024110144.examapplication.R
 import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.ItemTrackBinding
 
+/**
+ * 乐库列表适配器：展示曲目、时长与收藏态；长按仅对用户导入的歌曲生效（由页面判断）。
+ */
 class TrackAdapter(
     private val onClick: (LibraryItem) -> Unit,
     private val onFavoriteClick: (LibraryItem) -> Unit,

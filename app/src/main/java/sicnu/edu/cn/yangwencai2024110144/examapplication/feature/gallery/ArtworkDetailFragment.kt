@@ -49,6 +49,7 @@ class ArtworkDetailFragment : Fragment() {
         observeArtwork()
     }
 
+    /** 分享/收藏/删除都走 ArtworkRepository；删除前二次确认，成功后返回列表。 */
     private fun setupActions() {
         binding.btnDetailShare.setOnClickListener {
             currentArtwork?.let { startActivity(container.artworks.buildShareIntent(it)) }
@@ -105,6 +106,7 @@ class ArtworkDetailFragment : Fragment() {
         binding.btnDetailFavorite.setText(
             if (artwork.favorite) R.string.library_favorite_remove else R.string.gallery_favorite
         )
+        // 详情图按 1080px 目标宽度采样，避免整张原图进入内存。
         val file = File(requireContext().filesDir, artwork.imagePath)
         ThumbnailLoader.get().load(binding.detailImage, file, DETAIL_TARGET_WIDTH)
     }

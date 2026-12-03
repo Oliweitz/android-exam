@@ -9,6 +9,9 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.ItemArtwork
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Artwork
 import java.io.File
 
+/**
+ * 作品网格适配器：只负责展示与点击回调；缩略图走 ThumbnailLoader 异步解码。
+ */
 class ArtworkAdapter(
     private val filesDir: File,
     private val onClick: (Artwork) -> Unit
@@ -32,6 +35,7 @@ class ArtworkAdapter(
 
         fun bind(artwork: Artwork) {
             binding.itemTitle.text = artwork.title
+            // thumbPath 是相对 filesDir 的路径，不能直接当绝对路径用。
             val file = File(filesDir, artwork.thumbPath)
             ThumbnailLoader.get().load(binding.itemImage, file)
             binding.root.contentDescription = artwork.title

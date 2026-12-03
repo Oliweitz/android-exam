@@ -4,6 +4,7 @@
     android:id="@+id/nav_main"
     app:startDestination="@id/nav_onboarding">
 
+    <!-- 启动落在引导页；已完成引导的用户在页面内直接跳声场，不额外停留。 -->
     <fragment
         android:id="@+id/nav_onboarding"
         android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.onboarding.OnboardingFragment"
@@ -77,6 +78,7 @@
             android:name="artworkId"
             android:defaultValue="-1L"
             app:argType="long" />
+        <!-- 作品详情深链：echocanvas://artwork/{id}，与 Routes.artworkDeepLink() 保持一致。 -->
         <deepLink app:uri="echocanvas://artwork/{artworkId}" />
     </fragment>
 

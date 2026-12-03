@@ -41,6 +41,7 @@ class GalleryFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // 传入 filesDir：仓储里存的是相对路径，展示时再拼成真实文件。
         val adapter = ArtworkAdapter(requireContext().filesDir) { artwork ->
             findNavController().navigate(
                 R.id.action_gallery_to_artwork,
@@ -48,6 +49,15 @@ class GalleryFragment : Fragment() {
             )
         }
         binding.artworkGrid.adapter = adapter
+        binding.galleryFilterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            viewModel.setFilter(
+                if (checkedIds.firstOrNull() == R.id.chip_gallery_favorites) {
+                    GalleryFilter.FAVORITES
+                } else {
+                    GalleryFilter.ALL
+                }
+            )
+        }
         binding.btnGalleryToStage.setOnClickListener {
             findNavController().navigate(R.id.action_gallery_to_stage)
         }

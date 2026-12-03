@@ -34,6 +34,7 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.CaptureMeta
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PaletteId
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.RenderQuality
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.RepeatMode
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualPreset
@@ -63,6 +64,7 @@ class StageViewModel(
 
     val playbackState: StateFlow<PlaybackState> = playback.state
 
+    // 画风/配色写入 SavedStateHandle：旋转屏幕或进程重建后仍保持用户当前选择。
     private val _params = MutableStateFlow(
         VisualParams(
             style = savedState.get<String>(KEY_STYLE)
@@ -79,6 +81,7 @@ class StageViewModel(
         .map { it == AudioSourceType.MIC }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    // 仲裁器决定当前音源，画布只消费一路帧；切到麦克风时自动换源，避免双源串音。
     val frames: StateFlow<AudioFrame?> = arbiter.active
         .flatMapLatest { active ->
             if (active == AudioSourceType.MIC) micFrames.frames else playbackFrames.frames
@@ -97,6 +100,7 @@ class StageViewModel(
     val events: SharedFlow<StageEvent> = _events.asSharedFlow()
 
     init {
+        // 首次进入恢复上次使用的预设；SavedState 已有选择时不覆盖用户当前画风。
         viewModelScope.launch {
             if (savedState.get<String>(KEY_STYLE) != null) return@launch
             val lastPresetId = settings.settings.value.lastPresetId
@@ -178,6 +182,22 @@ class StageViewModel(
 
     fun seekTo(positionMs: Long) = playback.seekTo(positionMs)
 
+    /** 随机开关直接反映播放状态，UI 不另外维护一份。 */
+    fun toggleShuffle() = playback.setShuffle(!playback.state.value.shuffle)
+
+    /** 循环模式按“关闭 → 列表 → 单曲 → 关闭”循环切换。 */
+    fun cycleRepeat() {
+        val next = when (playback.state.value.repeatMode) {
+            RepeatMode.OFF -> RepeatMode.ALL
+            RepeatMode.ALL -> RepeatMode.ONE
+            RepeatMode.ONE -> RepeatMode.OFF
+        }
+        playback.setRepeatMode(next)
+    }
+
+    /** 睡眠定时由播放器内部执行；传 null 表示取消。 */
+    fun setSleepTimer(minutes: Int?) = playback.setSleepTimer(minutes)
+
     fun playDemo() {
         // 演示曲随 APK 打包，不依赖音乐权限或用户曲库
         releaseMic()
@@ -199,6 +219,7 @@ class StageViewModel(
         }
     }
 
+    /** 把画布 Bitmap 与播放上下文交给仓储落盘，成功/失败通过事件回传页面提示。 */
     fun capture(bitmap: Bitmap?) {
         if (bitmap == null) {
             _events.tryEmit(StageEvent.CaptureFailed)
@@ -232,6 +253,7 @@ class StageViewModel(
         if (framesRequested) playbackFrames.start()
     }
 
+    /** 参数统一夹取后再写入状态，坏数据不允许进入渲染层。 */
     private fun applyParams(newParams: VisualParams) {
         val clamped = newParams.clamped()
         _params.value = clamped
@@ -239,6 +261,7 @@ class StageViewModel(
         savedState[KEY_PALETTE] = clamped.palette.name
     }
 
+    /** 页面销毁时停帧并释放麦克风，防止后台继续占用音频源。 */
     override fun onCleared() {
         super.onCleared()
         playbackFrames.stop()

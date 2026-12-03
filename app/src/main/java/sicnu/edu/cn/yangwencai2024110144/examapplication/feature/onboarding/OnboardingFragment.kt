@@ -41,6 +41,7 @@ class OnboardingFragment : Fragment() {
         }
     }
 
+    /** 引导完成或已完成引导都落到声场；popUpTo 清掉引导页，返回键不会退回。 */
     private fun goToStage() {
         findNavController().navigate(R.id.action_onboarding_to_stage)
     }

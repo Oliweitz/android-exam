@@ -27,6 +27,10 @@ data class LibraryItem(val track: Track, val favorite: Boolean)
 /** 乐库列表筛选：全部 / 收藏 / 用户导入 */
 enum class LibraryFilter { ALL, FAVORITES, IMPORTED }
 
+/**
+ * 乐库状态机：曲库、收藏、搜索词、筛选四路 Flow combine 成最终列表；
+ * 播放统一交给 PlaybackController，页面不直接操作播放器。
+ */
 class LibraryViewModel(
     private val library: LibraryRepository,
     private val playback: PlaybackController
@@ -51,6 +55,7 @@ class LibraryViewModel(
     private val favorites = library.observeFavorites()
         .map { list -> list.map { it.mediaId }.toSet() }
 
+    // 收藏集合来自仓储 Flow：在别处收藏/取消后，这里无需手动刷新即可同步。
     val items: StateFlow<List<LibraryItem>> =
         combine(_tracks, _query, favorites, _filter) { tracks, query, favoriteIds, filter ->
             tracks.asSequence()
@@ -116,6 +121,7 @@ class LibraryViewModel(
         }
     }
 
+    /** 按当前筛选结果建队列，保证播放顺序与界面看到的一致。 */
     fun play(track: Track) {
         val tracks = items.value.map { it.track }
         val index = tracks.indexOfFirst { it.mediaId == track.mediaId }.coerceAtLeast(0)
@@ -127,6 +133,7 @@ class LibraryViewModel(
         if (tracks.isNotEmpty()) playback.setQueue(tracks, 0)
     }
 
+    /** 空曲库或未授权音乐时的兜底：优先用列表里的演示曲，否则用 APK 内置演示曲。 */
     fun playDemo() {
         val tracks = items.value.map { it.track }
         val demo = tracks.firstOrNull { it.mediaId == Track.DEMO_MEDIA_ID }

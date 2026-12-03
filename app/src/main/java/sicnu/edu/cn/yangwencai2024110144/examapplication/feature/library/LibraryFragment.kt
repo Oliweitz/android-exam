@@ -26,6 +26,10 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.R
 import sicnu.edu.cn.yangwencai2024110144.examapplication.app.container
 import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.FragmentLibraryBinding
 
+/**
+ * 乐库页：D 负责页面装配与交互，扫描/收藏/导入/移除能力由 C 的仓储提供。
+ * 搜索、全部/收藏/已导入筛选、权限引导与播放全部通过 ViewModel 驱动。
+ */
 class LibraryFragment : Fragment() {
 
     private var _binding: FragmentLibraryBinding? = null
@@ -44,6 +48,7 @@ class LibraryFragment : Fragment() {
         }
     )
 
+    // 记录是否已经弹过“为什么需要音乐权限”的说明，旋转屏幕后不重复打扰。
     private var permissionRequested = false
     private var hadMusicPermission = false
 
@@ -97,6 +102,7 @@ class LibraryFragment : Fragment() {
         binding.btnPlayAll.setOnClickListener { viewModel.playAll() }
         binding.btnLibraryDemo.setOnClickListener { viewModel.playDemo() }
         binding.btnLibraryImport.setOnClickListener { pickAudio.launch(arrayOf("audio/*")) }
+        // 筛选只更新 ViewModel 状态，列表由 combine(曲库, 收藏, 搜索词, 筛选) 自动重算。
         binding.filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
             viewModel.setFilter(
                 when (checkedIds.firstOrNull()) {
@@ -174,6 +180,7 @@ class LibraryFragment : Fragment() {
         ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
     }
 
+    /** 列表/加载/导入/移除结果全部来自 ViewModel，页面不直接访问仓储。 */
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {

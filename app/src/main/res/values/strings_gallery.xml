@@ -12,4 +12,6 @@
     <string name="gallery_missing">作品不存在或已被删除</string>
     <string name="gallery_captured_at">%1$s · %2$s</string>
     <string name="gallery_delete_confirm">删除这幅作品？此操作不可撤销。</string>
+    <string name="gallery_filter_all">全部</string>
+    <string name="gallery_filter_favorites">收藏</string>
 </resources>

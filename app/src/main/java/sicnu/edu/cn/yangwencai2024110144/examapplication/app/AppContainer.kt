@@ -33,7 +33,7 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.fake.FakeShar
  *   - 播放 / 音频帧 / 音源仲裁：侍家豪（A）的真实实现（Media3 + Visualizer + AudioRecord）
  *   - 曲库：MediaStore 扫描 + SAF 导入，收藏/歌单持久化
  *   - 画布渲染（B）：core.visual 真实渲染引擎
- *   - 作品/每日/预设仓储（C）仍为占位实现，后续替换
+ *   - 作品/每日/预设/分享码仓储（C）仍为占位实现，替换时只改本文件，页面无需改动
  */
 class AppContainer(context: Context) {
 
@@ -75,6 +75,7 @@ class AppContainer(context: Context) {
         )
     }
 
+    // C 的 Room/真实实现尚未交付：以下四个先保留内存/占位版本，接口保持不变。
     val presets: PresetRepository by lazy { FakePresetRepository() }
     val artworks: ArtworkRepository by lazy { FakeArtworkRepository(appContext) }
     val daily: DailyRepository by lazy { FakeDailyRepository() }

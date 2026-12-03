@@ -22,6 +22,10 @@ class ThumbnailLoader {
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    /**
+     * 先查 LRU 缓存，未命中再提交到固定线程池解码。
+     * 通过 ImageView.tag 校验请求归属，ViewHolder 复用时旧任务不会覆盖新图片。
+     */
     fun load(imageView: ImageView, file: File, targetWidth: Int = DEFAULT_TARGET_WIDTH) {
         val key = file.absolutePath
         imageView.tag = key
@@ -34,6 +38,7 @@ class ThumbnailLoader {
             val bitmap = decodeSampled(file, targetWidth)
             if (bitmap != null) cache.put(key, bitmap)
             mainHandler.post {
+                // tag 校验：列表复用后，旧解码结果不能覆盖新的 item。
                 if (imageView.tag == key) imageView.setImageBitmap(bitmap)
             }
         }
@@ -51,6 +56,7 @@ class ThumbnailLoader {
                 instance ?: ThumbnailLoader().also { instance = it }
             }
 
+        /** 按 2 的幂做 inSampleSize 采样，大图不会整张读入内存。 */
         private fun decodeSampled(file: File, targetWidth: Int): Bitmap? {
             if (!file.exists()) return null
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

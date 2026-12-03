@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
@@ -22,6 +23,7 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.R
 import sicnu.edu.cn.yangwencai2024110144.examapplication.app.container
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PaletteId
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.RepeatMode
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualStyle
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.visual.VisualizerView
@@ -73,6 +75,7 @@ class StageFragment : Fragment() {
         observeState()
     }
 
+    /** 手势只产生“换画风/换配色/重置”的意图，具体参数计算全部在 ViewModel。 */
     private fun setupCanvasGestures() {
         binding.stageCanvas.setGestureListener(
             object : VisualizerView.GestureListener {
@@ -118,6 +121,9 @@ class StageFragment : Fragment() {
         binding.btnPrev.setOnClickListener { viewModel.previous() }
         binding.btnNext.setOnClickListener { viewModel.next() }
         binding.btnStageDemo.setOnClickListener { viewModel.playDemo() }
+        binding.btnShuffle.setOnClickListener { viewModel.toggleShuffle() }
+        binding.btnRepeat.setOnClickListener { viewModel.cycleRepeat() }
+        binding.btnSleep.setOnClickListener { showSleepTimerDialog() }
         binding.btnStageChoose.setOnClickListener {
             findNavController().navigate(R.id.action_stage_to_library)
         }
@@ -133,6 +139,7 @@ class StageFragment : Fragment() {
             }
         }
         binding.btnCapture.setOnClickListener {
+            // 截图由 B 的画布导出 Bitmap，D 侧绑定当前曲目/参数后交给仓储持久化。
             viewModel.capture(binding.stageCanvas.capture())
         }
         binding.stageSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -154,6 +161,7 @@ class StageFragment : Fragment() {
         })
     }
 
+    /** 页面 STARTED 才收集状态；STOP 后自动取消收集，避免后台绘制与无效 UI 更新。 */
     private fun observeState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -185,6 +193,18 @@ class StageFragment : Fragment() {
         )
         binding.btnPlayPause.contentDescription =
             getString(if (state.isPlaying) R.string.stage_pause else R.string.stage_play)
+
+        // 随机/循环的显示完全跟随播放状态，避免界面与播放器不一致。
+        binding.btnShuffle.setText(
+            if (state.shuffle) R.string.stage_shuffle_on else R.string.stage_shuffle_off
+        )
+        binding.btnRepeat.setText(
+            when (state.repeatMode) {
+                RepeatMode.OFF -> R.string.stage_repeat_off
+                RepeatMode.ALL -> R.string.stage_repeat_all
+                RepeatMode.ONE -> R.string.stage_repeat_one
+            }
+        )
 
         binding.stagePosition.text = formatTime(state.positionMs)
         binding.stageDuration.text = formatTime(state.durationMs)
@@ -233,6 +253,37 @@ class StageFragment : Fragment() {
             StageEvent.MicBusy -> R.string.stage_mic_unavailable
         }
         Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
+    }
+
+    /** 睡眠定时由播放器内部计时，页面只负责选择分钟数。 */
+    private fun showSleepTimerDialog() {
+        val labels = arrayOf(
+            getString(R.string.stage_sleep_off),
+            getString(R.string.stage_sleep_15),
+            getString(R.string.stage_sleep_30),
+            getString(R.string.stage_sleep_60)
+        )
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.stage_sleep_title)
+            .setItems(labels) { _, which ->
+                if (which == 0) {
+                    viewModel.setSleepTimer(null)
+                    Snackbar.make(binding.root, R.string.stage_sleep_cancelled, Snackbar.LENGTH_SHORT).show()
+                } else {
+                    val minutes = when (which) {
+                        1 -> 15
+                        2 -> 30
+                        else -> 60
+                    }
+                    viewModel.setSleepTimer(minutes)
+                    Snackbar.make(
+                        binding.root,
+                        getString(R.string.stage_sleep_started, minutes),
+                        Snackbar.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            .show()
     }
 
     private fun formatTime(ms: Long): String {

@@ -291,6 +291,45 @@
                 app:tint="@color/canvas_on" />
         </LinearLayout>
 
+        <!-- 播放模式：随机/循环/睡眠定时，状态由 PlaybackController 统一维护。 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_shuffle"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/spacing_xs"
+                android:text="@string/stage_shuffle_off"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on_variant" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_repeat"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/spacing_xs"
+                android:text="@string/stage_repeat_off"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on_variant" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_sleep"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/spacing_xs"
+                android:text="@string/stage_sleep"
+                android:textAllCaps="false"
+                android:textColor="@color/canvas_on_variant" />
+        </LinearLayout>
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
