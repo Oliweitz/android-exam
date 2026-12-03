@@ -10,7 +10,8 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.ItemTrackBi
 
 class TrackAdapter(
     private val onClick: (LibraryItem) -> Unit,
-    private val onFavoriteClick: (LibraryItem) -> Unit
+    private val onFavoriteClick: (LibraryItem) -> Unit,
+    private val onLongClick: (LibraryItem) -> Unit = {}
 ) : ListAdapter<LibraryItem, TrackAdapter.Holder>(Diff) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -48,6 +49,10 @@ class TrackAdapter(
                 if (item.favorite) R.color.primary else R.color.on_surface_variant
             )
             binding.root.setOnClickListener { onClick(item) }
+            binding.root.setOnLongClickListener {
+                onLongClick(item)
+                true
+            }
             binding.itemFavorite.setOnClickListener { onFavoriteClick(item) }
         }
 

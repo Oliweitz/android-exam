@@ -24,6 +24,9 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 
 data class LibraryItem(val track: Track, val favorite: Boolean)
 
+/** 乐库列表筛选：全部 / 收藏 / 用户导入 */
+enum class LibraryFilter { ALL, FAVORITES, IMPORTED }
+
 class LibraryViewModel(
     private val library: LibraryRepository,
     private val playback: PlaybackController
@@ -31,27 +34,41 @@ class LibraryViewModel(
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     private val _query = MutableStateFlow("")
+    private val _filter = MutableStateFlow(LibraryFilter.ALL)
     private val _loading = MutableStateFlow(false)
 
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+    val filter: StateFlow<LibraryFilter> = _filter.asStateFlow()
 
     /** 导入结果：>=0 为成功数量，-1 为失败 */
     private val _importResult = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val importResult: SharedFlow<Int> = _importResult.asSharedFlow()
 
+    /** 移除导入歌曲的结果 */
+    private val _removeResult = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+    val removeResult: SharedFlow<Boolean> = _removeResult.asSharedFlow()
+
     private val favorites = library.observeFavorites()
         .map { list -> list.map { it.mediaId }.toSet() }
 
-    val items: StateFlow<List<LibraryItem>> = combine(_tracks, _query, favorites) { tracks, query, favoriteIds ->
-        tracks.asSequence()
-            .filter { track ->
-                query.isBlank() ||
-                    track.title.contains(query, ignoreCase = true) ||
-                    track.artist?.contains(query, ignoreCase = true) == true
-            }
-            .map { LibraryItem(it, it.mediaId in favoriteIds) }
-            .toList()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+    val items: StateFlow<List<LibraryItem>> =
+        combine(_tracks, _query, favorites, _filter) { tracks, query, favoriteIds, filter ->
+            tracks.asSequence()
+                .filter { track ->
+                    query.isBlank() ||
+                        track.title.contains(query, ignoreCase = true) ||
+                        track.artist?.contains(query, ignoreCase = true) == true
+                }
+                .filter { track ->
+                    when (filter) {
+                        LibraryFilter.ALL -> true
+                        LibraryFilter.FAVORITES -> track.mediaId in favoriteIds
+                        LibraryFilter.IMPORTED -> track.mediaId < 0
+                    }
+                }
+                .map { LibraryItem(it, it.mediaId in favoriteIds) }
+                .toList()
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
     init {
         refresh()
@@ -67,6 +84,18 @@ class LibraryViewModel(
 
     fun setQuery(query: String) {
         _query.value = query
+    }
+
+    fun setFilter(filter: LibraryFilter) {
+        _filter.value = filter
+    }
+
+    /** 只允许移除用户导入的歌曲（mediaId < 0），MediaStore 扫描到的本地歌曲不可移除。 */
+    fun removeImported(item: LibraryItem) {
+        if (item.track.mediaId >= 0) return
+        viewModelScope.launch {
+            _removeResult.tryEmit(library.removeImportedTrack(item.track.mediaId))
+        }
     }
 
     /** 把系统文件选择器选中的音频加入曲库。 */

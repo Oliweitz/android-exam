@@ -3,8 +3,10 @@ package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.library
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +19,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import sicnu.edu.cn.yangwencai2024110144.examapplication.R
@@ -34,7 +37,11 @@ class LibraryFragment : Fragment() {
 
     private val adapter = TrackAdapter(
         onClick = { viewModel.play(it.track) },
-        onFavoriteClick = { viewModel.toggleFavorite(it) }
+        onFavoriteClick = { viewModel.toggleFavorite(it) },
+        onLongClick = { item ->
+            // 只有用户导入的歌曲允许移出曲库
+            if (item.track.mediaId < 0 && _binding != null) showRemoveDialog(item)
+        }
     )
 
     private var permissionRequested = false
@@ -58,11 +65,19 @@ class LibraryFragment : Fragment() {
                 hadMusicPermission = true
                 viewModel.refresh()
             } else {
-                _binding?.root?.let {
-                    Snackbar.make(it, R.string.library_permission_hint, Snackbar.LENGTH_LONG).show()
-                }
+                showPermissionHint()
             }
         }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        permissionRequested = savedInstanceState?.getBoolean(KEY_PERMISSION_REQUESTED) ?: false
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PERMISSION_REQUESTED, permissionRequested)
+        super.onSaveInstanceState(outState)
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -82,9 +97,31 @@ class LibraryFragment : Fragment() {
         binding.btnPlayAll.setOnClickListener { viewModel.playAll() }
         binding.btnLibraryDemo.setOnClickListener { viewModel.playDemo() }
         binding.btnLibraryImport.setOnClickListener { pickAudio.launch(arrayOf("audio/*")) }
+        binding.filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            viewModel.setFilter(
+                when (checkedIds.firstOrNull()) {
+                    R.id.chip_favorites -> LibraryFilter.FAVORITES
+                    R.id.chip_imported -> LibraryFilter.IMPORTED
+                    else -> LibraryFilter.ALL
+                }
+            )
+        }
         hadMusicPermission = hasMusicPermission()
-        if (!hadMusicPermission) requestMusicPermissionOnce()
+        if (!hadMusicPermission) {
+            if (permissionRequested) showPermissionHint() else requestMusicPermissionOnce()
+        }
         observeState()
+    }
+
+    private fun showRemoveDialog(item: LibraryItem) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.library_remove_title)
+            .setMessage(R.string.library_remove_body)
+            .setNegativeButton(R.string.library_remove_cancel, null)
+            .setPositiveButton(R.string.library_remove_confirm) { _, _ ->
+                viewModel.removeImported(item)
+            }
+            .show()
     }
 
     override fun onStart() {
@@ -96,11 +133,34 @@ class LibraryFragment : Fragment() {
         }
     }
 
-    /** 未授权时主动申请音乐读取权限；拒绝后仍可使用“添加音乐”导入的歌曲。 */
+    /** 首次申请前先说明用途；拒绝后仍可使用“添加音乐”导入的歌曲。 */
     private fun requestMusicPermissionOnce() {
         if (permissionRequested) return
-        permissionRequested = true
-        requestMusicPermission.launch(musicPermissions())
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.library_permission_title)
+            .setMessage(R.string.library_permission_body)
+            .setNegativeButton(R.string.library_permission_later, null)
+            .setPositiveButton(R.string.library_permission_continue) { _, _ ->
+                permissionRequested = true
+                requestMusicPermission.launch(musicPermissions())
+            }
+            .show()
+    }
+
+    /** 被拒绝后引导用户去系统设置手动授权。 */
+    private fun showPermissionHint() {
+        val root = _binding?.root ?: return
+        Snackbar.make(root, R.string.library_permission_hint, Snackbar.LENGTH_LONG)
+            .setAction(R.string.library_permission_settings) { openAppSettings() }
+            .show()
+    }
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", requireContext().packageName, null)
+        )
+        runCatching { startActivity(intent) }
     }
 
     private fun musicPermissions(): Array<String> =
@@ -140,6 +200,16 @@ class LibraryFragment : Fragment() {
                         Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
                     }
                 }
+                launch {
+                    viewModel.removeResult.collect { removed ->
+                        val message = if (removed) {
+                            R.string.library_removed
+                        } else {
+                            R.string.library_remove_failed
+                        }
+                        Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
+                    }
+                }
             }
         }
     }
@@ -148,5 +218,9 @@ class LibraryFragment : Fragment() {
         super.onDestroyView()
         binding.trackList.adapter = null
         _binding = null
+    }
+
+    private companion object {
+        const val KEY_PERMISSION_REQUESTED = "key_permission_requested"
     }
 }

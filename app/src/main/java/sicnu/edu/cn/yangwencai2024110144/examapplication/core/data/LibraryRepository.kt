@@ -14,6 +14,9 @@ interface LibraryRepository {
     /** 把用户通过系统文件选择器选中的音频加入曲库，返回成功导入的数量。 */
     suspend fun importTracks(uris: List<Uri>): Result<Int>
 
+    /** 从曲库移除用户导入的歌曲（不删除本地原文件），返回是否移除成功。 */
+    suspend fun removeImportedTrack(mediaId: Long): Boolean
+
     suspend fun setFavorite(mediaId: Long, favorite: Boolean)
     suspend fun createPlaylist(name: String): Long
     suspend fun addToPlaylist(playlistId: Long, mediaId: Long)
