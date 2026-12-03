@@ -12,7 +12,9 @@ import kotlin.math.sqrt
  *
  * 设计要点：
  *   - 中间缓冲全部复用，稳态不产生临时数组（仅输出 AudioFrame 快照需要两份拷贝）
- *   - 消费步长按缓冲内实际数据自适应，避免输入快于处理时延迟持续累积
+ *   - 消费步长固定为半个 FFT 窗：只要输入是连续音频，每次调用都能产出一帧，
+ *     避免 PCM 分块到达时“快消费→排空→等下一块”的节奏抖动；
+ *     环形缓冲满时丢弃最旧数据，延迟有上界，不会无限累积
  *   - attack/release 平滑，避免频谱跳变导致画布闪烁
  *   - level 由原始波形 RMS 计算，与频谱的 dB 压缩解耦，真实反映响度
  */
@@ -69,9 +71,11 @@ class AudioAnalysisPipeline(
         // peek 一个完整 FFT 窗（不消费）
         ring.peek(raw, 0, fftSize)
 
-        // 自适应消费：保证处理完后剩余约半个窗用于重叠，
-        // 输入速度略快于处理速度时不会让延迟无限累积。
-        val hop = (available - fftSize / 2).coerceIn(fftSize / 2, consumed.size)
+        // 固定消费半窗（约 11.6ms @44.1kHz）：
+        // 输入通常 ≥ 30.7k samples/s，环形缓冲会一直保持有数据，
+        // 因此每个显示帧都能拿到新的波形窗口，视觉上更连续。
+        // 若输入更快，write() 会自动丢弃最旧数据，延迟被环形缓冲容量限制在上界。
+        val hop = fftSize / 2
         ring.read(consumed, 0, hop)
 
         // 加窗 + 拷贝到 FFT 输入

@@ -5,8 +5,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * ParticlePool 回归测试：固定池不得越界、模拟必须可复现且数值有限，
+ * 减少动效时冻结位置，节拍爆发不能破坏池的不变量。
+ */
 class ParticlePoolTest {
 
+    /** 数量超容量/负数都应被夹到 [0, capacity]。 */
     @Test
     fun activeCountIsClampedToCapacity() {
         val pool = ParticlePool(capacity = 16)
@@ -16,6 +21,10 @@ class ParticlePoolTest {
         assertEquals(0, pool.activeCount)
     }
 
+    /**
+     * 相同初始状态 + 相同输入序列 → 完全相同的结果（视觉基线可复现）；
+     * 同时保证坐标/速度/生命都是有限值，不会出现 NaN 污染 Canvas。
+     */
     @Test
     fun updatesAreDeterministicAndStayFinite() {
         val first = ParticlePool(capacity = 32)
@@ -42,6 +51,7 @@ class ParticlePoolTest {
         }
     }
 
+    /** 减少动效模式只更新相位/生命，不移动粒子（无障碍要求）。 */
     @Test
     fun reducedMotionFreezesParticles() {
         val pool = ParticlePool(capacity = 8)
@@ -55,6 +65,7 @@ class ParticlePoolTest {
         assertArrayEquals(frozenY, pool.y, 0f)
     }
 
+    /** 爆发后继续模拟 2 秒：活跃数不超容量，生命始终在 0..1。 */
     @Test
     fun burstKeepsParticlesInsideThePool() {
         val pool = ParticlePool(capacity = 20)
