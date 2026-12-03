@@ -1,5 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="workshop_placeholder">创作工坊由杨文才（B）实现：参数滑杆、实时预览与预设保存。\n这里先保留页面入口，保证导航无死路。</string>
-    <string name="workshop_preset_id">预设：%1$s</string>
+    <string name="workshop_title">创作工坊</string>
+    <string name="workshop_back">返回</string>
+    <string name="workshop_reset">重置</string>
+    <string name="workshop_untitled">我的声绘</string>
+    <string name="workshop_preview_desc">创作工坊实时预览画布</string>
+
+    <string name="workshop_presets">预设</string>
+    <string name="workshop_section_style">画风</string>
+    <string name="workshop_section_palette">配色</string>
+    <string name="workshop_section_quality">画质</string>
+    <string name="workshop_section_params">参数</string>
+
+    <string name="workshop_quality_auto">自动</string>
+    <string name="workshop_quality_high">高清</string>
+    <string name="workshop_quality_balanced">均衡</string>
+    <string name="workshop_quality_performance">性能</string>
+
+    <string name="workshop_param_sensitivity">灵敏度</string>
+    <string name="workshop_param_smoothing">平滑度</string>
+    <string name="workshop_param_density">密度</string>
+    <string name="workshop_param_glow">光晕</string>
+    <string name="workshop_param_line_width">线宽</string>
+    <string name="workshop_param_motion">动效</string>
+    <string name="workshop_param_value">%1$d%%</string>
+
+    <string name="workshop_save">保存预设</string>
+    <string name="workshop_save_as">另存为</string>
+    <string name="workshop_poster">保存海报</string>
+    <string name="workshop_preset_name_hint">预设名称</string>
+    <string name="workshop_name_required">请输入预设名称</string>
+    <string name="workshop_builtin_hint">内置预设只读，保存会创建一个自定义副本。</string>
+    <string name="workshop_save_copy_suffix">%1$s 副本</string>
+
+    <string name="workshop_save_success">已保存「%1$s」</string>
+    <string name="workshop_save_failed">保存失败，请重试</string>
+    <string name="workshop_poster_saved">海报已存入作品库</string>
+    <string name="workshop_poster_failed">海报保存失败，请重试</string>
+    <string name="workshop_poster_subtitle">%1$s · %2$s</string>
+    <string name="workshop_poster_footer">把每一首歌，画成一条会呼吸的线</string>
 </resources>

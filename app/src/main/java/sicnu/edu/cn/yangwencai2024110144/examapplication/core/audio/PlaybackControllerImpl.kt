@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
@@ -17,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -142,7 +144,7 @@ class PlaybackControllerImpl(
         scope.launch {
             while (isActive) {
                 updateState(emitPlaying = _state.value.isPlaying)
-                Thread.sleep(100)
+                delay(100)
             }
         }
 
@@ -166,7 +168,7 @@ class PlaybackControllerImpl(
         val items = tracks.map { track ->
             MediaItem.fromUri(Uri.parse(track.uri))
         }
-        player.setMediaItems(items, startIndex)
+        player.setMediaItems(items, startIndex, 0L)
         player.prepare()
         player.playWhenReady = true
         requestAudioFocus()
@@ -248,7 +250,7 @@ class PlaybackControllerImpl(
 
         val delayMs = minutes * 60_000L
         sleepJob = scope.launch {
-            Thread.sleep(delayMs)
+            delay(delayMs)
             if (isPlaying()) {
                 internalPause()
             }
@@ -278,13 +280,13 @@ class PlaybackControllerImpl(
             }
             RepeatMode.OFF -> {
                 if (currentIndex < currentQueue.size - 1) {
-                    player.next()
+                    player.seekToNextMediaItem()
                 } else {
                     internalPause()
                 }
             }
             RepeatMode.ALL -> {
-                player.next()
+                player.seekToNextMediaItem()
             }
         }
     }
@@ -292,7 +294,7 @@ class PlaybackControllerImpl(
     @Suppress("DEPRECATION")
     private fun requestAudioFocus(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val attrs = AudioManager.AudioAttributes.Builder()
+            val attrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()

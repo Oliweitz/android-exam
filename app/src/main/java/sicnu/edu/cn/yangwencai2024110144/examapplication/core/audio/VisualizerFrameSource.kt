@@ -1,8 +1,8 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio
 
+import android.annotation.SuppressLint
 import android.media.audiofx.Visualizer
 import kotlinx.coroutines.CoroutineScope
-import kotlin.math.min
 
 /**
  * Visualizer 路径：依赖 Android 的 Visualizer + 播放器 audio session。
@@ -17,10 +17,11 @@ class VisualizerFrameSource(
 ) : BaseAudioFrameSource(scope) {
 
     @Volatile private var visualizer: Visualizer? = null
-    @Volatile private var sessionId: Int = Visualizer.DEFAULT_SESSION_ID
+    @Volatile private var sessionId: Int = 0
 
     private val pcmBuffer = ByteArray(captureSize)
 
+    @SuppressLint("MissingPermission")
     fun attach(audioSessionId: Int) {
         sessionId = audioSessionId
         // 已启动则重启以重新绑定
@@ -29,16 +30,17 @@ class VisualizerFrameSource(
             visualizer = null
         }
         try {
-            val v = Visualizer(sessionId, captureSize)
+            val v = Visualizer(sessionId)
+            v.captureSize = captureSize
             v.scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
-            v.effectsPriority = Visualizer.PRIORITY_LOW
+            v.enabled = true
             if (v.enabled) {
                 visualizer = v
             } else {
                 v.release()
             }
         } catch (_: Throwable) {
-            // 设备不支持或 session 不可用 → 标记为 unavailable
+            // 设备不支持、缺少录音权限或 session 不可用 → 标记为 unavailable
         }
     }
 

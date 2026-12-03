@@ -34,6 +34,7 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.CaptureMeta
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PaletteId
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.RenderQuality
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualPreset
@@ -58,7 +59,7 @@ class StageViewModel(
     private val arbiter: AudioSourceArbiter,
     private val presets: PresetRepository,
     private val artworks: ArtworkRepository,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val savedState: SavedStateHandle
 ) : ViewModel() {
 
@@ -90,6 +91,10 @@ class StageViewModel(
         .map { it.reducedMotion }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
+    val quality: StateFlow<RenderQuality> = settings.settings
+        .map { it.quality }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), RenderQuality.AUTO)
+
     private val _events = MutableSharedFlow<StageEvent>(extraBufferCapacity = 4)
     val events: SharedFlow<StageEvent> = _events.asSharedFlow()
 
@@ -99,7 +104,7 @@ class StageViewModel(
             val lastPresetId = settings.settings.value.lastPresetId
             val preset = lastPresetId?.let { presets.get(it) }
                 ?: presets.observeAll().first().firstOrNull()
-            if (preset != null) applyParams(preset.params)
+            if (preset != null) applyPreset(preset)
         }
     }
 
@@ -118,7 +123,47 @@ class StageViewModel(
 
     fun applyPalette(palette: PaletteId) = applyParams(_params.value.copy(palette = palette))
 
-    fun applyPreset(preset: VisualPreset) = applyParams(preset.params)
+    /** 画布手势：左右切换画风。 */
+    fun stepStyle(direction: Int) {
+        val styles = VisualStyle.entries
+        val index = styles.indexOf(_params.value.style)
+        val next = ((index + direction) % styles.size + styles.size) % styles.size
+        applyStyle(styles[next])
+    }
+
+    /** 画布手势：上下切换配色。 */
+    fun stepPalette(direction: Int) {
+        val palettes = PaletteId.entries
+        val index = palettes.indexOf(_params.value.palette)
+        val next = ((index + direction) % palettes.size + palettes.size) % palettes.size
+        applyPalette(palettes[next])
+    }
+
+    /** 画布手势：双击回到默认视觉。 */
+    fun resetParams() = applyParams(VisualParams())
+
+    fun applyPreset(preset: VisualPreset) {
+        savedState[KEY_SYNCED_PRESET] = preset.id
+        applyParams(preset.params)
+    }
+
+    fun applyPresetById(id: String?) {
+        if (id.isNullOrBlank()) return
+        viewModelScope.launch {
+            val preset = presets.get(id) ?: return@launch
+            applyPreset(preset)
+        }
+    }
+
+    /**
+     * 工坊保存预设后会写入 lastPresetId；本页回到前台时若发现新预设则应用。
+     * 用 SavedStateHandle 记录已同步 id，避免旋转/手动切画风后被反复覆盖。
+     */
+    fun syncLastPreset() {
+        val id = settings.settings.value.lastPresetId ?: return
+        if (id == savedState.get<String>(KEY_SYNCED_PRESET)) return
+        applyPresetById(id)
+    }
 
     fun playPause() = playback.playPause()
 
@@ -200,6 +245,7 @@ class StageViewModel(
         private const val STOP_TIMEOUT_MS = 5_000L
         private const val KEY_STYLE = "stage_style"
         private const val KEY_PALETTE = "stage_palette"
+        private const val KEY_SYNCED_PRESET = "stage_synced_preset"
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
