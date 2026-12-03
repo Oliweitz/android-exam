@@ -60,6 +60,13 @@ class FakeLibraryRepository : LibraryRepository {
         return Result.success(added)
     }
 
+    override suspend fun removeImportedTrack(mediaId: Long): Boolean {
+        val before = _tracks.value
+        _tracks.update { list -> list.filterNot { it.mediaId == mediaId } }
+        _favorites.update { it - mediaId }
+        return _tracks.value.size != before.size
+    }
+
     override suspend fun setFavorite(mediaId: Long, favorite: Boolean) {
         _favorites.update { current ->
             if (favorite) current + mediaId else current - mediaId

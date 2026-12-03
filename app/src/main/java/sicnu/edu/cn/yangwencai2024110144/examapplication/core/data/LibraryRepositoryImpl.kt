@@ -76,6 +76,18 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         }
     }
 
+    override suspend fun removeImportedTrack(mediaId: Long): Boolean = withContext(Dispatchers.IO) {
+        val removed = importedTracks.removeAll { it.mediaId == mediaId }
+        if (!removed) return@withContext false
+        persistImportedTracks()
+        _tracks.update { list -> list.filterNot { it.mediaId == mediaId } }
+        _favorites.update { it - mediaId }
+        prefs.edit()
+            .putStringSet(KEY_FAVORITES, _favorites.value.map { it.toString() }.toSet())
+            .apply()
+        true
+    }
+
     override suspend fun setFavorite(mediaId: Long, favorite: Boolean) {
         val updated = _favorites.value.let { if (favorite) it + mediaId else it - mediaId }
         _favorites.value = updated
