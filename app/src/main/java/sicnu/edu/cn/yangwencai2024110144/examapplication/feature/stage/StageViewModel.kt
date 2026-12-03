@@ -27,7 +27,6 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceA
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceType
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.PlaybackController
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.ArtworkRepository
-import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.LibraryRepository
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.PresetRepository
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.SettingsRepository
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
@@ -53,7 +52,6 @@ sealed interface StageEvent {
 @OptIn(ExperimentalCoroutinesApi::class)
 class StageViewModel(
     private val playback: PlaybackController,
-    private val library: LibraryRepository,
     private val playbackFrames: AudioFrameSource,
     private val micFrames: AudioFrameSource,
     private val arbiter: AudioSourceArbiter,
@@ -181,14 +179,9 @@ class StageViewModel(
     fun seekTo(positionMs: Long) = playback.seekTo(positionMs)
 
     fun playDemo() {
-        viewModelScope.launch {
-            val tracks = library.refreshLibrary().getOrNull().orEmpty()
-            val demo = tracks.firstOrNull { it.mediaId == Track.DEMO_MEDIA_ID }
-                ?: tracks.firstOrNull()
-                ?: return@launch
-            releaseMic()
-            playback.setQueue(listOf(demo), 0)
-        }
+        // 演示曲随 APK 打包，不依赖音乐权限或用户曲库
+        releaseMic()
+        playback.setQueue(listOf(Track.demo()), 0)
     }
 
     fun toggleMic() {
@@ -263,7 +256,6 @@ class StageViewModel(
             initializer {
                 StageViewModel(
                     playback = container.playback,
-                    library = container.library,
                     playbackFrames = container.playbackFrames,
                     micFrames = container.micFrames,
                     arbiter = container.audioArbiter,

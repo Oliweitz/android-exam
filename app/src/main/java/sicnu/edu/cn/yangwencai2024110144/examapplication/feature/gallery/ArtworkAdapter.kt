@@ -1,6 +1,5 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.gallery
 
-import android.graphics.BitmapFactory
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -34,9 +33,7 @@ class ArtworkAdapter(
         fun bind(artwork: Artwork) {
             binding.itemTitle.text = artwork.title
             val file = File(filesDir, artwork.thumbPath)
-            binding.itemImage.setImageBitmap(
-                if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-            )
+            ThumbnailLoader.get().load(binding.itemImage, file)
             binding.root.contentDescription = artwork.title
             binding.root.setOnClickListener { onClick(artwork) }
         }

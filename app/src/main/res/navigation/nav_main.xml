@@ -2,7 +2,20 @@
 <navigation xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/nav_main"
-    app:startDestination="@id/nav_stage">
+    app:startDestination="@id/nav_onboarding">
+
+    <fragment
+        android:id="@+id/nav_onboarding"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.onboarding.OnboardingFragment"
+        android:label="@string/app_name">
+        <action
+            android:id="@+id/action_onboarding_to_stage"
+            app:destination="@id/nav_stage"
+            app:launchSingleTop="true"
+            app:popUpTo="@id/nav_onboarding"
+            app:popUpToInclusive="true" />
+    </fragment>
+
 
     <fragment
         android:id="@+id/nav_stage"

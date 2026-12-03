@@ -30,7 +30,7 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.feature.workshop.Worksh
 
 /**
  * 声场页：全屏画布 + 克制的播放控制。
- * 画布来自 B（当前为占位实现），音频状态来自 A（当前为假实现），页面装配由 D 负责。
+ * 画布由 B 的 [VisualizerView] 渲染，音频帧来自 A 的 FrameSourceManager；本页负责装配与交互。
  */
 class StageFragment : Fragment() {
 

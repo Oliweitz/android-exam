@@ -56,11 +56,19 @@ class MainActivity : AppCompatActivity() {
 
         binding.bottomNav.setupWithNavController(navController)
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            binding.miniPlayer.isVisible = destination.id != R.id.nav_stage
+            updateChrome(destination.id)
         }
+        updateChrome(navController.currentDestination?.id)
         binding.miniPlayer.setOnClickListener {
             binding.bottomNav.selectedItemId = R.id.nav_stage
         }
+    }
+
+    /** 引导页隐藏底部 Tab 与迷你播放器，避免与首次体验争抢注意力。 */
+    private fun updateChrome(destinationId: Int?) {
+        val isOnboarding = destinationId == R.id.nav_onboarding
+        binding.bottomNav.isVisible = !isOnboarding
+        binding.miniPlayer.isVisible = !isOnboarding && destinationId != R.id.nav_stage
     }
 
     private fun setupMiniPlayer() {

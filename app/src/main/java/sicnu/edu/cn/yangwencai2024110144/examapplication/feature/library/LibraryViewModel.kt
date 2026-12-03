@@ -99,8 +99,12 @@ class LibraryViewModel(
         val tracks = items.value.map { it.track }
         val demo = tracks.firstOrNull { it.mediaId == Track.DEMO_MEDIA_ID }
             ?: tracks.firstOrNull()
-            ?: return
-        play(demo)
+            ?: Track.demo()
+        if (tracks.isEmpty()) {
+            playback.setQueue(listOf(demo), 0)
+        } else {
+            play(demo)
+        }
     }
 
     fun toggleFavorite(item: LibraryItem) {

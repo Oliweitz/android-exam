@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="onboarding_badge">开始之前 · START</string>
+    <string name="onboarding_title">让声音，长成一幅画</string>
+    <string name="onboarding_subtitle">声绘把正在播放的音乐或麦克风里的声音，实时转译成会呼吸的视觉。</string>
+
+    <string name="onboarding_step1_title">听见画面</string>
+    <string name="onboarding_step1_body">进入声场，播放一首本地音乐，或点「试试演示曲」。低频、节拍与频谱会驱动画布呼吸。</string>
+
+    <string name="onboarding_step2_title">换一种看法</string>
+    <string name="onboarding_step2_body">在画布上左右滑动切换四种画风，上下滑动切换五套配色，双击回到默认视觉。</string>
+
+    <string name="onboarding_step3_title">收下这一刻</string>
+    <string name="onboarding_step3_body">点「截图」存入作品库，可分享或收藏；在工坊里微调参数，保存成自己的预设。</string>
+
+    <string name="onboarding_privacy">麦克风音频只在设备本地分析，不会上传。首次进入声场时会申请录音权限，用于实时频谱与麦克风声场。</string>
+    <string name="onboarding_start">开始体验</string>
+    <string name="onboarding_footnote">之后可在「设置」里随时查看权限状态与清理缓存</string>
+</resources>

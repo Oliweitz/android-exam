@@ -15,5 +15,15 @@ data class Track(
     companion object {
         /** 内置演示曲的固定 mediaId，保证无音乐权限时也能演示。 */
         const val DEMO_MEDIA_ID = -1L
+
+        /** 随 APK 打包的无版权氛围曲，空曲库/未授权音乐时的兜底。 */
+        fun demo(): Track = Track(
+            mediaId = DEMO_MEDIA_ID,
+            uri = "asset:///demo_night_sail.wav",
+            title = "夜航 · 演示曲",
+            artist = "EchoCanvas",
+            album = "声绘内置演示",
+            durationMs = 20_000L
+        )
     }
 }

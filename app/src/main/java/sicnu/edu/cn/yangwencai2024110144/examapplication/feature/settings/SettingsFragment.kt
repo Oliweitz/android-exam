@@ -65,7 +65,7 @@ class SettingsFragment : Fragment() {
         binding.rowTheme.setOnClickListener { showThemeDialog() }
         binding.rowQuality.setOnClickListener { showQualityDialog() }
         binding.btnAppSettings.setOnClickListener { openSystemSettings() }
-        binding.btnCleanStorage.setOnClickListener { cleanArtworkCache() }
+        binding.btnCleanStorage.setOnClickListener { cleanCache() }
         binding.switchReducedMotion.setOnCheckedChangeListener { _, checked ->
             container.settings.setReducedMotion(checked)
         }
@@ -162,21 +162,27 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    private fun cleanArtworkCache() {
+    /** 只清理可再生的缓存目录，作品原图与缩略图属于用户数据，不能在这里删除。 */
+    private fun cleanCache() {
         viewLifecycleOwner.lifecycleScope.launch {
-            container.artworks.observeAll().first().forEach { artwork ->
-                container.artworks.delete(artwork.id)
+            withContext(Dispatchers.IO) {
+                cacheDirs().filter { it.exists() }.forEach { dir ->
+                    dir.listFiles()?.forEach { it.deleteRecursively() }
+                }
             }
             updateStorageUsage()
             Snackbar.make(binding.root, R.string.settings_clean_done, Snackbar.LENGTH_SHORT).show()
         }
     }
 
-    private fun cacheSize(): Long {
-        val dirs = listOf("artworks", "thumbs", "voice").map { File(requireContext().filesDir, it) }
-        return dirs.filter { it.exists() }
-            .sumOf { dir -> dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
-    }
+    private fun cacheDirs(): List<File> = listOfNotNull(
+        requireContext().cacheDir,
+        requireContext().externalCacheDir
+    )
+
+    private fun cacheSize(): Long = cacheDirs()
+        .filter { it.exists() }
+        .sumOf { dir -> dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
     private fun showDiagnostics() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -186,7 +192,7 @@ class SettingsFragment : Fragment() {
             val settings = container.settings.settings.value
             val message = getString(
                 R.string.settings_diagnostics_message,
-                container.audioArbiter.active.value?.name ?: "LIBRARY（模拟）",
+                container.audioArbiter.active.value?.name ?: "待机",
                 playbackState.current?.title ?: "未播放",
                 tracks.size,
                 artworks.size,

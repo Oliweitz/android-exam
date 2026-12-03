@@ -18,8 +18,8 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.app.container
 import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.FragmentGalleryBinding
 
 /**
- * 作品库骨架页：网格、空态与详情入口。
- * 完整筛选/收藏管理由罗政（C）在 feature/gallery 内替换。
+ * 作品库：网格、空态与详情入口。
+ * 持久化仓储（Room）由 C 交付后替换 AppContainer 中的 fake 实现，本页无需改动。
  */
 class GalleryFragment : Fragment() {
 

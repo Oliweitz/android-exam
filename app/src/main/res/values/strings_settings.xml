@@ -16,8 +16,8 @@
     <string name="settings_mic_permission">麦克风</string>
 
     <string name="settings_section_storage">存储</string>
-    <string name="settings_storage_usage">作品缓存：%1$s</string>
-    <string name="settings_clean_storage">清理作品缓存</string>
+    <string name="settings_storage_usage">缓存占用：%1$s</string>
+    <string name="settings_clean_storage">清理缓存</string>
     <string name="settings_clean_done">缓存已清理</string>
 
     <string name="settings_section_about">关于</string>

@@ -1,6 +1,5 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.gallery
 
-import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -24,8 +23,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * 作品详情（深链 echocanvas://artwork/{id} 的落点）。
- * 正式版由罗政（C）扩展；当前提供可用的分享/收藏/删除闭环。
+ * 作品详情（深链 echocanvas://artwork/{id} 的落点）：分享、收藏、删除闭环。
+ * 持久化仓储由 C 提供，页面只依赖 ArtworkRepository 契约。
  */
 class ArtworkDetailFragment : Fragment() {
 
@@ -107,13 +106,15 @@ class ArtworkDetailFragment : Fragment() {
             if (artwork.favorite) R.string.library_favorite_remove else R.string.gallery_favorite
         )
         val file = File(requireContext().filesDir, artwork.imagePath)
-        binding.detailImage.setImageBitmap(
-            if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-        )
+        ThumbnailLoader.get().load(binding.detailImage, file, DETAIL_TARGET_WIDTH)
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        const val DETAIL_TARGET_WIDTH = 1080
     }
 }
