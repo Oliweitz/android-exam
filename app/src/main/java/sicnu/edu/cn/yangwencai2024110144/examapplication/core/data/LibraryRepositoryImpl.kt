@@ -30,7 +30,16 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
 
     private val _tracks = MutableStateFlow<List<Track>>(emptyList())
     private val _favorites = MutableStateFlow(loadFavorites())
-    private val _playlists = MutableStateFlow(loadPlaylists())
+
+    /** playlistId -> 有序的 mediaId 列表 */
+    private val _playlistTracks = MutableStateFlow(loadPlaylistTracks())
+
+    /** trackCount 由成员列表推导，避免持久化数据与实际歌曲不同步。 */
+    private val _playlists = MutableStateFlow(
+        loadPlaylists().map { playlist ->
+            playlist.copy(trackCount = _playlistTracks.value[playlist.id].orEmpty().size)
+        }
+    )
 
     private val importedTracks: MutableList<Track> = loadImportedTracks().toMutableList()
 
@@ -40,6 +49,12 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         }
 
     override fun observePlaylists(): Flow<List<Playlist>> = _playlists.asStateFlow()
+
+    override fun observePlaylistTracks(playlistId: Long): Flow<List<Track>> =
+        combine(_tracks, _playlistTracks) { tracks, membership ->
+            val byId = tracks.associateBy { it.mediaId }
+            membership[playlistId].orEmpty().mapNotNull { byId[it] }
+        }
 
     override suspend fun refreshLibrary(): Result<List<Track>> = withContext(Dispatchers.IO) {
         runCatching {
@@ -85,6 +100,8 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         prefs.edit()
             .putStringSet(KEY_FAVORITES, _favorites.value.map { it.toString() }.toSet())
             .apply()
+        // 同步清理歌单中的成员，避免歌单里残留无法播放的条目
+        removeMediaFromAllPlaylists(mediaId)
         true
     }
 
@@ -99,24 +116,63 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
     override suspend fun createPlaylist(name: String): Long {
         val id = (_playlists.value.maxOfOrNull { it.id } ?: 0L) + 1L
         _playlists.update { it + Playlist(id = id, name = name) }
+        _playlistTracks.update { it + (id to emptyList()) }
         persistPlaylists()
+        persistPlaylistTracks()
         return id
     }
 
+    override suspend fun deletePlaylist(playlistId: Long) {
+        _playlists.update { list -> list.filterNot { it.id == playlistId } }
+        _playlistTracks.update { it - playlistId }
+        persistPlaylists()
+        persistPlaylistTracks()
+    }
+
     override suspend fun addToPlaylist(playlistId: Long, mediaId: Long) {
+        if (mediaId in _playlistTracks.value[playlistId].orEmpty()) return
+        _playlistTracks.update { map ->
+            val ids = map[playlistId].orEmpty()
+            if (mediaId in ids) map else map + (playlistId to (ids + mediaId))
+        }
+        syncPlaylistCount(playlistId)
+        persistPlaylistTracks()
+    }
+
+    override suspend fun removeFromPlaylist(playlistId: Long, mediaId: Long) {
+        if (mediaId !in _playlistTracks.value[playlistId].orEmpty()) return
+        _playlistTracks.update { map ->
+            map + (playlistId to map[playlistId].orEmpty().filterNot { it == mediaId })
+        }
+        syncPlaylistCount(playlistId)
+        persistPlaylistTracks()
+    }
+
+    private fun syncPlaylistCount(playlistId: Long) {
+        val count = _playlistTracks.value[playlistId].orEmpty().size
         _playlists.update { list ->
-            list.map { if (it.id == playlistId) it.copy(trackCount = it.trackCount + 1) else it }
+            list.map { if (it.id == playlistId) it.copy(trackCount = count) else it }
         }
         persistPlaylists()
     }
 
-    override suspend fun removeFromPlaylist(playlistId: Long, mediaId: Long) {
+    private fun removeMediaFromAllPlaylists(mediaId: Long) {
+        val affected = _playlistTracks.value.filterValues { mediaId in it }.keys
+        if (affected.isEmpty()) return
+        _playlistTracks.update { map ->
+            map.mapValues { (_, ids) -> ids.filterNot { it == mediaId } }
+        }
         _playlists.update { list ->
-            list.map {
-                if (it.id == playlistId) it.copy(trackCount = (it.trackCount - 1).coerceAtLeast(0)) else it
+            list.map { playlist ->
+                if (playlist.id in affected) {
+                    playlist.copy(trackCount = _playlistTracks.value[playlist.id].orEmpty().size)
+                } else {
+                    playlist
+                }
             }
         }
         persistPlaylists()
+        persistPlaylistTracks()
     }
 
     // ---- 元数据读取 ----
@@ -229,11 +285,43 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         prefs.edit().putString(KEY_PLAYLISTS, array.toString()).apply()
     }
 
+    /** 歌单成员单独存成 JSON 对象：{ "playlistId": [mediaId, ...] }，保持加入顺序。 */
+    private fun loadPlaylistTracks(): Map<Long, List<Long>> {
+        val raw = prefs.getString(KEY_PLAYLIST_TRACKS, null) ?: return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            buildMap {
+                obj.keys().forEach { key ->
+                    val playlistId = key.toLongOrNull() ?: return@forEach
+                    val array = obj.optJSONArray(key) ?: return@forEach
+                    val ids = buildList {
+                        for (i in 0 until array.length()) {
+                            val mediaId = array.optLong(i, Long.MIN_VALUE)
+                            if (mediaId != Long.MIN_VALUE) add(mediaId)
+                        }
+                    }
+                    put(playlistId, ids.distinct())
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun persistPlaylistTracks() {
+        val obj = JSONObject()
+        _playlistTracks.value.forEach { (playlistId, mediaIds) ->
+            val array = JSONArray()
+            mediaIds.forEach { array.put(it) }
+            obj.put(playlistId.toString(), array)
+        }
+        prefs.edit().putString(KEY_PLAYLIST_TRACKS, obj.toString()).apply()
+    }
+
     private companion object {
         const val IMPORTED_ID_BASE = 10_000L
         const val PREFS_NAME = "echo_library"
         const val KEY_FAVORITES = "favorites"
         const val KEY_IMPORTED = "imported_tracks"
         const val KEY_PLAYLISTS = "playlists"
+        const val KEY_PLAYLIST_TRACKS = "playlist_tracks"
     }
 }

@@ -43,6 +43,11 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.service.PlaybackService
 class PlaybackControllerImpl(
     private val appContext: Context,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
+    /**
+     * 解码后的 PCM 回调（单声道 float）。用于驱动实时声场；
+     * 回调线程是播放器的音频线程，接收方只做拷贝入队，不能阻塞。
+     */
+    private val pcmTap: ((FloatArray, Int) -> Unit)? = null,
 ) : PlaybackController {
 
     /** 系统音频服务，用于申请/放弃音频焦点 */
@@ -52,8 +57,14 @@ class PlaybackControllerImpl(
      * 全 App 唯一的 ExoPlayer 实例：
      * 前台 UI、Service 的 MediaSession、Visualizer 都围绕它工作。
      * handleAudioFocus=false 表示焦点由本类手动管理，以便实现 ducking 等细分策略。
+     * 传入 [pcmTap] 时在音频链路里挂 Tee，把 PCM 复制给声场分析。
      */
     private val player: ExoPlayer = ExoPlayer.Builder(appContext)
+        .apply {
+            pcmTap?.let { tap ->
+                setRenderersFactory(PcmTapRenderersFactory(appContext, tap))
+            }
+        }
         .setAudioAttributes(
             androidx.media3.common.AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

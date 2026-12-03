@@ -38,7 +38,10 @@ class FrameSourceManager(
 
     // ---- 播放路径三级源（按优先级从高到低） ----
     private val visualizerSource = VisualizerFrameSource(scope)
-    private val pcmSource = PcmCaptureSource(scope)
+    private val pcmSource = PcmCaptureSource(scope) {
+        // 首帧真实 PCM 到达时立即从 Visualizer/Fallback 切到 PCM，不必等下一次健康检查
+        scope.launch { reProbePlaybackSource() }
+    }
     private val fallbackSource = FallbackFrameSource(scope)
 
     // ---- 麦克风源（独立，不走三级降级） ----
@@ -75,6 +78,7 @@ class FrameSourceManager(
     }
 
     /** 切到麦克风模式（由 AudioSourceArbiter 触发） */
+    @Synchronized
     fun switchToMic() {
         if (!isMicMode) throw IllegalStateException("not a mic-mode manager")
         stopActive()
@@ -83,6 +87,7 @@ class FrameSourceManager(
     }
 
     /** 切回播放声场（由 AudioSourceArbiter 触发） */
+    @Synchronized
     fun switchToPlayback() {
         if (isMicMode) throw IllegalStateException("not a playback-mode manager")
         stopActive()
@@ -96,6 +101,7 @@ class FrameSourceManager(
      * 2. 起一个 60Hz 转发协程，把活跃源的帧搬到本类的 StateFlow；
      * 3. 播放模式下每 5 秒做一次健康检查，源可用性变化时自动切换。
      */
+    @Synchronized
     override fun start() {
         if (running) return
         running = true
@@ -129,6 +135,7 @@ class FrameSourceManager(
         }
     }
 
+    @Synchronized
     override fun stop() {
         running = false
         probeJob?.cancel()
@@ -161,7 +168,10 @@ class FrameSourceManager(
      * 定时健康检查：用户中途授予录音权限、或切歌重建音频会话后，
      * Visualizer 可能从不可用变为可用，这里重新绑定并切换源。
      */
+    @Synchronized
     private fun reProbePlaybackSource() {
+        // 页面不可见时帧源是停的，此时切换源没有意义，等下次 start() 再选
+        if (!running) return
         // 用户中途授予录音权限时，Visualizer 之前绑定失败，这里重新尝试
         if (!visualizerSource.isAvailable && pendingSessionId > 0) {
             visualizerSource.attach(pendingSessionId)

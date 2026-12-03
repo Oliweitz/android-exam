@@ -45,9 +45,8 @@ class StageFragment : Fragment() {
 
     private var isSeeking = false
     private var micToggleAfterGrant = false
-    private var autoPermissionRequested = false
 
-    /** RECORD_AUDIO：既是麦克风声场的前提，也是 Visualizer 实时频谱的系统要求。 */
+    /** RECORD_AUDIO：麦克风声场的前提；播放声场改由 PCM 直采驱动，无需此权限。 */
     private val requestRecordAudio =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted && micToggleAfterGrant) viewModel.toggleMic()
@@ -294,12 +293,6 @@ class StageFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         viewModel.startFrames()
-        // 首次进入声场页申请录音权限，Visualizer 才能输出真实频谱
-        if (!hasRecordAudioPermission() && !autoPermissionRequested) {
-            autoPermissionRequested = true
-            micToggleAfterGrant = false
-            requestRecordAudio.launch(Manifest.permission.RECORD_AUDIO)
-        }
     }
 
     override fun onResume() {
