@@ -76,7 +76,10 @@ class LibraryViewModel(
             _loading.value = true
             library.importTracks(uris)
                 .onSuccess { count ->
-                    library.refreshLibrary().onSuccess { _tracks.value = it }
+                    // 没有新增时不必再扫一遍 MediaStore
+                    if (count > 0) {
+                        library.refreshLibrary().onSuccess { _tracks.value = it }
+                    }
                     _importResult.tryEmit(count)
                 }
                 .onFailure { _importResult.tryEmit(-1) }
