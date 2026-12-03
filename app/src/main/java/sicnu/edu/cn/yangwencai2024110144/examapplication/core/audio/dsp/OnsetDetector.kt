@@ -21,6 +21,7 @@ class OnsetDetector(
 ) {
     private val prevMag = FloatArray(bandCount)
     private val fluxHistory = FloatArray(fluxHistorySize)
+    private val scratch = FloatArray(fluxHistorySize)
     private var historyIndex = 0
     private var historyFilled = false
     private var lastOnsetFrameTimeMs = -minIntervalMs
@@ -32,6 +33,7 @@ class OnsetDetector(
      */
     @Synchronized
     fun update(magnitudes: FloatArray, frameTimeMs: Long): Boolean {
+        // 频谱通量：只累计各频段的正向增量，能量突然变强才计入
         var flux = 0f
         for (i in 0 until bandCount) {
             val diff = magnitudes[i] - prevMag[i]
@@ -39,6 +41,7 @@ class OnsetDetector(
             prevMag[i] = magnitudes[i]
         }
 
+        // 写入历史窗口（环形），用于自适应阈值
         fluxHistory[historyIndex] = flux
         historyIndex = (historyIndex + 1) % fluxHistorySize
         if (historyIndex == 0) historyFilled = true
@@ -54,9 +57,10 @@ class OnsetDetector(
     private fun adaptiveThreshold(): Float {
         val size = if (historyFilled) fluxHistorySize else historyIndex
         if (size <= 1) return Float.MAX_VALUE
-        val copy = fluxHistory.copyOf(size)
-        copy.sort()
-        val median = copy[size / 2]
+        // 复用 scratch 数组排序求中位数，避免每帧分配
+        System.arraycopy(fluxHistory, 0, scratch, 0, size)
+        java.util.Arrays.sort(scratch, 0, size)
+        val median = scratch[size / 2]
         return (median * alpha).coerceAtLeast(1e-4f)
     }
 

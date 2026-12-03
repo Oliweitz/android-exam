@@ -1,8 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio
 
-import android.content.ContentResolver
 import android.content.ContentUris
-import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -24,6 +22,12 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
     /**
      * 扫描设备上所有音频文件，返回 [Track] 列表。
      * IO 线程执行；失败（权限 / 系统问题）返回 failure Result。
+     *
+     * 步骤：
+     * 1. 按系统版本选择 External 音频集合（API 29+ 用 VOLUME_EXTERNAL）；
+     * 2. 只查询需要的列，按添加时间倒序；
+     * 3. 统一生成 content:// URI（兼容分区存储，ExoPlayer 可直接播放）；
+     * 4. 用 albumId 拼出封面 URI；未知艺人/专辑置空。
      */
     suspend fun scan(): Result<List<Track>> = withContext(Dispatchers.IO) {
         runCatching {
@@ -48,10 +52,8 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
 
             val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
 
-            var cursor: Cursor? = null
             try {
-                cursor = resolver.query(collection, projection, null, null, sortOrder)
-                cursor?.use { c ->
+                resolver.query(collection, projection, null, null, sortOrder)?.use { c ->
                     val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
                     val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                     val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
@@ -87,16 +89,18 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
                     }
                 }
             } catch (_: Throwable) {
-                // cursor 已由 use 关闭或 null
+                // 权限被拒 / Cursor 异常 → 返回已扫描到的部分结果
             }
-            cursor?.close()
 
             tracks
         }
     }
 
     companion object {
-        /** 检查扫描所需权限是否全有。 */
+        /**
+         * 检查扫描所需权限是否已授予。
+         * API 33+ 需要 READ_MEDIA_AUDIO；API 32 及以下需要 READ_EXTERNAL_STORAGE。
+         */
         fun hasStoragePermission(context: android.content.Context): Boolean {
             return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 context.checkSelfPermission(android.Manifest.permission.READ_MEDIA_AUDIO) ==

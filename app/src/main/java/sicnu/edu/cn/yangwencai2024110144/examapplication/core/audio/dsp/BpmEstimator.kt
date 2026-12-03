@@ -33,6 +33,7 @@ class BpmEstimator(
     fun estimate(): Float? {
         if (count < 3) return null
 
+        // 环形缓冲满时按写入顺序还原成时间序列，否则直接取前 count 个
         val times = if (count == maxOnsets) {
             // 环形已满，按写入顺序排列
             val sorted = LongArray(maxOnsets)

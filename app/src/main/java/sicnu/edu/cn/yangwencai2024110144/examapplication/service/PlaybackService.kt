@@ -24,6 +24,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        // 关键：复用 App 内的同一个 ExoPlayer，而不是新建播放器，
+        // 这样通知栏/锁屏/蓝牙按键与前台 UI 控制的是同一份播放状态。
         val controller = (application as EchoCanvasApp).container.playback
         session = MediaSession.Builder(this, controller.exoPlayer)
             .setId(SESSION_ID)
@@ -39,8 +41,10 @@ class PlaybackService : MediaSessionService() {
             .build()
     }
 
+    /** 系统/外部控制器连接时返回会话 */
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /** 用户从最近任务划掉 App 时：若没在播放就顺手回收服务，避免常驻 */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
         // 用户划掉任务且没有在播放时，顺手回收服务

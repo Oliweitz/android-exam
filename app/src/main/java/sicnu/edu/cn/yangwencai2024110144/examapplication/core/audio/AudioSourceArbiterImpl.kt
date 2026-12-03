@@ -28,41 +28,37 @@ class AudioSourceArbiterImpl(
     private val _active = MutableStateFlow<AudioSourceType?>(null)
     override val active: StateFlow<AudioSourceType?> = _active.asStateFlow()
 
-    /** 正在请求但还未完全释放的源（处理过渡淡出） */
-    private var pending: AudioSourceType? = null
-
+    /**
+     * 请求切换到某个音源，返回是否成功。
+     *
+     * 判定顺序：
+     * 1. 已是目标源 → 直接成功；
+     * 2. 独占源（麦克风 / 涂鸦）之间互斥 → 拒绝；
+     * 3. 独占源占用期间请求播放源 → 拒绝（必须先 release）；
+     * 4. 其余情况：先停旧源（onSwitchOut），再启用新源（onSwitchIn）。
+     */
     @Synchronized
     override fun request(type: AudioSourceType): Boolean {
         val cur = _active.value
         if (cur == type) return true
 
-        // 麦克风 / 涂鸦：独占，必须先把播放路径 pause
-        if (type == MIC || type == VOICE_SKETCH) {
-            if (cur == LIBRARY || cur == DEMO) {
-                onSwitchOut(cur)
-            }
-            // 若已经有别的独占源，拒绝
-            if (cur == MIC || cur == VOICE_SKETCH) return false
-        }
+        val curExclusive = cur == MIC || cur == VOICE_SKETCH
+        val typeExclusive = type == MIC || type == VOICE_SKETCH
 
-        // 播放路径之间切换
-        if ((type == LIBRARY || type == DEMO) && (cur == LIBRARY || cur == DEMO)) {
-            onSwitchOut(cur!!)
-        }
+        // 两个独占源不能同时存在（麦克风 vs 声音涂鸦）
+        if (curExclusive && typeExclusive) return false
+        // 独占源占用期间，播放请求被拒绝——必须先 release
+        if (curExclusive && !typeExclusive) return false
 
-        // 已有独占源（MIC / VOICE_SKETCH）时，不允许切到播放源——先释放独占源
-        if ((type == LIBRARY || type == DEMO) && (cur == MIC || cur == VOICE_SKETCH)) {
-            return false
-        }
-
-        // 都没问题，切换
+        // 统一在这里停旧源，保证 onSwitchOut 每次切换只回调一次
         if (cur != null) onSwitchOut(cur)
+
         _active.value = type
-        pending = null
         onSwitchIn(type)
         return true
     }
 
+    /** 释放指定音源：只有它当前处于活跃状态时才真正清空 */
     @Synchronized
     override fun release(type: AudioSourceType) {
         if (_active.value == type) {

@@ -5,7 +5,6 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import kotlinx.coroutines.CoroutineScope
-import kotlin.math.min
 
 /**
  * 麦克风声场帧源：AudioRecord 实时输入 + 内部 FFT 管线。
@@ -38,6 +37,7 @@ class MicFrameSource(
     // 权限由 AudioSourceArbiter / 页面在进入麦克风模式前检查；此处已捕获所有异常。
     @SuppressLint("MissingPermission")
     override fun onStart() {
+        // 先问系统最小缓冲大小，取 max(最小缓冲, 100ms) 以平衡延迟与丢帧
         val minBuf = AudioRecord.getMinBufferSize(
             sampleRate,
             AudioFormat.CHANNEL_IN_MONO,
@@ -47,6 +47,7 @@ class MicFrameSource(
 
         val bufSize = (sampleRate * 0.1f).toInt().coerceAtLeast(minBuf)
         try {
+            // 使用 MIC 音源且不回放，避免啸叫；权限被拒时构造或启动会抛异常
             record = AudioRecord(
                 MediaRecorder.AudioSource.MIC,
                 sampleRate,
@@ -59,6 +60,7 @@ class MicFrameSource(
         }
     }
 
+    /** 读取一段 PCM16，转成 [-1,1] 的 Float 样本（不足一窗补零） */
     override fun produceSample(): FloatArray? {
         val r = record ?: return null
         val read = r.read(pcmBuffer, 0, pcmBuffer.size)

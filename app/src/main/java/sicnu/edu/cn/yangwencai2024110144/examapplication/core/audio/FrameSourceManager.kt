@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
 
 /**
- * 播放声场**三级降级**管理：Visualizer → PCM 直采 → Fallback。
+ * 播放声场**三级降级**管理：PCM 直采 → Visualizer → 合成降级。
  *
  * 这是最终交付给 AppContainer 的 playbackFrames 实现——
  * AppContainer 应该实例化它，而不是直接用 VisualizerFrameSource。
@@ -36,9 +36,7 @@ class FrameSourceManager(
 
     enum class FrameMode { PLAYBACK, MICROPHONE }
 
-    private val appContext = context.applicationContext
-
-    // ---- 播放路径三级源 ----
+    // ---- 播放路径三级源（按优先级从高到低） ----
     private val visualizerSource = VisualizerFrameSource(scope)
     private val pcmSource = PcmCaptureSource(scope)
     private val fallbackSource = FallbackFrameSource(scope)
@@ -66,6 +64,10 @@ class FrameSourceManager(
     override val isAvailable: Boolean
         get() = if (isMicMode) true else active?.isAvailable ?: false
 
+    /** 当前活跃源的 BPM 估算（数据不足返回 null），供诊断面板使用 */
+    val bpm: Float?
+        get() = (active as? BaseAudioFrameSource)?.currentBpm()
+
     /** 给 Visualizer 绑定 audio session id（ExoPlayer 准备好后调用） */
     fun attachAudioSession(sessionId: Int) {
         pendingSessionId = sessionId
@@ -88,6 +90,12 @@ class FrameSourceManager(
         active?.start()
     }
 
+    /**
+     * 启动帧源：
+     * 1. 按模式（播放 / 麦克风）选出当前活跃源并启动；
+     * 2. 起一个 60Hz 转发协程，把活跃源的帧搬到本类的 StateFlow；
+     * 3. 播放模式下每 5 秒做一次健康检查，源可用性变化时自动切换。
+     */
     override fun start() {
         if (running) return
         running = true
@@ -98,7 +106,7 @@ class FrameSourceManager(
         }
         active?.start()
 
-        // 转发帧
+        // 转发帧：读取活跃源的最新快照并写入本类 StateFlow，供画布消费
         forwardJob = scope.launch {
             while (isActive && running) {
                 val a = active
@@ -106,7 +114,7 @@ class FrameSourceManager(
                     val f = a.frames.value
                     _frames.value = f
                 }
-                Thread.sleep(16) // ~60Hz 转发
+                delay(16) // ~60Hz 转发
             }
         }
 
@@ -130,6 +138,11 @@ class FrameSourceManager(
         stopActive()
     }
 
+    /**
+     * 选择当前可用的最高优先级播放源。
+     * PCM 直采尚未接入时 isAvailable 为 false，会自动落到 Visualizer；
+     * Visualizer 在无录音权限 / 模拟器上不可用时再落到合成降级源。
+     */
     private fun selectPlaybackSource(): AudioFrameSource {
         // 优先级：PCM 直采 > Visualizer > Fallback
         return when {
@@ -144,6 +157,10 @@ class FrameSourceManager(
         active = null
     }
 
+    /**
+     * 定时健康检查：用户中途授予录音权限、或切歌重建音频会话后，
+     * Visualizer 可能从不可用变为可用，这里重新绑定并切换源。
+     */
     private fun reProbePlaybackSource() {
         // 用户中途授予录音权限时，Visualizer 之前绑定失败，这里重新尝试
         if (!visualizerSource.isAvailable && pendingSessionId > 0) {

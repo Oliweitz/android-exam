@@ -42,6 +42,7 @@ class RingBuffer(capacity: Int) {
             readPos += drop
         }
         for (i in 0 until length) {
+            // 用 & mask 代替 % 取模：容量是 2 的幂，位运算更快
             buf[((w + i) and mask.toLong()).toInt()] = src[offset + i]
         }
         writePos += length

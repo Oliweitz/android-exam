@@ -17,24 +17,27 @@ class VisualizerFrameSource(
 ) : BaseAudioFrameSource(scope) {
 
     @Volatile private var visualizer: Visualizer? = null
-    @Volatile private var sessionId: Int = 0
 
     /** Visualizer 输出 8-bit 无符号波形，128 表示静音 */
     private val waveBuffer = ByteArray(captureSize)
     private val floatBuffer = FloatArray(captureSize)
 
+    /**
+     * 绑定播放器的音频会话。
+     * [audioSessionId] 来自 ExoPlayer.audioSessionId，必须在播放器 prepare 之后才有效；
+     * 绑定失败（无录音权限 / 设备不支持 / 模拟器）时保持 unavailable，由上层降级。
+     */
     @SuppressLint("MissingPermission")
     fun attach(audioSessionId: Int) {
-        sessionId = audioSessionId
-        // 已启动则重启以重新绑定
+        // 已绑定则先释放，重新绑定新的会话
         visualizer?.let {
             runCatching { it.release() }
             visualizer = null
         }
         try {
-            val v = Visualizer(sessionId)
-            v.captureSize = captureSize
-            v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED
+            val v = Visualizer(audioSessionId)
+            v.captureSize = captureSize          // 单次采集的采样点数
+            v.scalingMode = Visualizer.SCALING_MODE_NORMALIZED  // 归一化，避免不同设备音量差异
             v.enabled = true
             if (v.enabled) {
                 visualizer = v
@@ -48,6 +51,11 @@ class VisualizerFrameSource(
 
     override fun onIsUnavailable(): Boolean = visualizer == null
 
+    /**
+     * 取一帧波形。
+     * getWaveForm 返回 8-bit 无符号 PCM：0~255，128 表示静音，
+     * 这里换算成 [-1, 1] 的浮点样本再交给分析管线。
+     */
     override fun produceSample(): FloatArray? {
         val v = visualizer ?: return null
         return try {
@@ -57,7 +65,9 @@ class VisualizerFrameSource(
             for (i in 0 until r) {
                 floatBuffer[i] = ((waveBuffer[i].toInt() and 0xFF) - 128) / 128f
             }
-            floatBuffer.copyOf(r)
+            // 不足一窗时补零，复用同一个数组避免每帧分配
+            if (r < captureSize) floatBuffer.fill(0f, r, captureSize)
+            floatBuffer
         } catch (_: Throwable) {
             null
         }

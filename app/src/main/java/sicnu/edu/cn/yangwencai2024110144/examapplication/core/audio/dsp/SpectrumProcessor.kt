@@ -34,7 +34,8 @@ class SpectrumProcessor(
 
         bandRanges = Array(bands) { i ->
             val t = i.toFloat() / bands
-            // 对数映射：log(min) + t * (log(max) - log(min))
+            // 对数映射：第 i 个频段的上下边界频率按等比数列分布，
+            // 这样低频（人耳敏感）分得更细，高频分得粗，接近听觉特性
             val loFreq = minFreq * (maxSafeFreq / minFreq).pow(t)
             val hiFreq = minFreq * (maxSafeFreq / minFreq).pow(t + 1f / bands)
             val lo = (loFreq / nyquist * fftSize).toInt().coerceIn(minBin, maxBin)
@@ -59,20 +60,17 @@ class SpectrumProcessor(
             output[i] = rms.toFloat()
         }
 
-        // 归一化到 [0, 1]，用当前帧最大值做 divider 避免全零 NaN
+        // 按峰值归一化，但设下限：安静段的小噪声不会被放大成满幅
         var peak = 0f
         for (i in 0 until bands) {
             if (output[i] > peak) peak = output[i]
         }
-        if (peak > 0f) {
-            for (i in 0 until bands) {
-                output[i] /= peak
-                // dB 曲线压缩，让低能量更可见
-                // 10*log10(x+ε) 映射到 [0,1]
-                val compressed = log10((output[i] + 1e-4f) / 1f)
-                // 把 dB(-40..0) 映射回 0..1
-                output[i] = (compressed / -40f).coerceIn(0f, 1f)
-            }
+        val divisor = max(peak, MIN_PEAK)
+        for (i in 0 until bands) {
+            val normalized = (output[i] / divisor).coerceIn(0f, 1f)
+            // 幅度 dB 压缩：-40dB..0dB 映射到 0..1
+            val db = 20f * log10(normalized + 1e-5f)
+            output[i] = ((db + DB_FLOOR) / DB_FLOOR).coerceIn(0f, 1f)
         }
     }
 
@@ -87,5 +85,13 @@ class SpectrumProcessor(
         val rms = sqrt(sum / (n - 1).coerceAtLeast(1))
         // 粗略归一化（FFT 幅度 ≈ 原始 * N/2，除以 N/2 转回 [0,1]）
         return (rms * 2f / fftSize).toFloat().coerceIn(0f, 1f)
+    }
+
+    private companion object {
+        /** 峰值下限：低于该值视为静音，避免把小噪声放大到满幅 */
+        const val MIN_PEAK = 0.02f
+
+        /** dB 动态范围下限（映射到 0），即 -40dB 以下视为 0 */
+        const val DB_FLOOR = 40f
     }
 }
