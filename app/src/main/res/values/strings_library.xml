@@ -4,10 +4,14 @@
     <string name="library_subtitle">本地音乐，只在本机读取</string>
     <string name="library_search_hint">搜索歌曲或艺人</string>
     <string name="library_play_all">播放全部</string>
+    <string name="library_import">添加音乐</string>
+    <string name="library_imported">已添加 %1$d 首到曲库</string>
+    <string name="library_import_failed">导入失败，请重试</string>
+    <string name="library_permission_hint">未授予音乐读取权限，可通过“添加音乐”导入歌曲</string>
     <string name="library_count">共 %1$d 首</string>
     <string name="library_empty_title">没有找到音乐</string>
-    <string name="library_empty_body">检查权限，或先用内置演示曲试试。</string>
-    <string name="library_demo">试用演示曲</string>
+    <string name="library_empty_body">检查音乐读取权限，或用“添加音乐”从文件中选择音频。</string>
+    <string name="library_demo">播放第一首</string>
     <string name="library_favorite_add">收藏</string>
     <string name="library_favorite_remove">取消收藏</string>
     <string name="library_duration">%1$s · %2$s</string>

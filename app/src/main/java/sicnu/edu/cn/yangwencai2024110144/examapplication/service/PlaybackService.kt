@@ -1,143 +1,56 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.service
 
-import android.app.Notification
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.net.Uri
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import androidx.media3.ui.PlayerNotificationManager
-import sicnu.edu.cn.yangwencai2024110144.examapplication.MainActivity
-import sicnu.edu.cn.yangwencai2024110144.examapplication.R
+import sicnu.edu.cn.yangwencai2024110144.examapplication.app.EchoCanvasApp
 
 /**
  * 后台播放服务：Media3 MediaSessionService。
  *
- * 职责：
- *   - 前台服务 + 媒体通知，锁屏 / 下拉栏可控制
- *   - 维护一个 MediaSession，系统 / 耳机 / 蓝牙的媒体按钮走这里
- *   - 保持 ExoPlayer 在后台持续播放
- *
- * 注：这是 Service 壳——真正的播放控制和帧采集由 [core.audio.PlaybackControllerImpl] 持有
- * 同一个 ExoPlayer（通过 app singleton / 后续集成）。本 Service 只负责"让后台能播、能通知"。
+ * 与 [sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.PlaybackControllerImpl]
+ * **共用同一个 ExoPlayer**，因此前台 UI、通知栏、锁屏、耳机按键控制的是同一份播放状态。
+ * 通知与前台生命周期由 MediaSessionService 自动托管。
  */
 @OptIn(markerClass = [UnstableApi::class])
 class PlaybackService : MediaSessionService() {
 
-    private var player: ExoPlayer? = null
     private var session: MediaSession? = null
-    private var notificationManager: PlayerNotificationManager? = null
 
     override fun onCreate() {
         super.onCreate()
-
-        val p = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
-                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                /* handleAudioFocus= */ true,
-            )
+        val controller = (application as EchoCanvasApp).container.playback
+        session = MediaSession.Builder(this, controller.exoPlayer)
+            .setId(SESSION_ID)
             .build()
-        player = p
-
-        session = MediaSession.Builder(this, p)
-            .setId("EchoCanvasPlayback")
-            .setCallback(object : MediaSession.Callback {
-                override fun onAddMediaItems(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    mediaItems: MutableList<MediaItem>,
-                ): MediaSession.Result {
-                    return MediaSession.Result(mediaItems)
-                }
-            })
-            .build()
-
-        // 通知栏
-        notificationManager = PlayerNotificationManager.Builder(
-            this,
-            NOTIFICATION_ID,
-            CHANNEL_ID,
-        )
-            .setMediaDescriptionAdapter(DescriptionAdapter())
-            .setNotificationListener(object : PlayerNotificationManager.NotificationListener {
-                override fun onNotificationCancelled(notificationId: Int, dismissedByUser: Boolean) {
-                    stopSelf()
-                }
-                override fun onNotificationPosted(
-                    notificationId: Int,
-                    notification: Notification,
-                    ongoing: Boolean,
-                ) {
-                    // no-op
-                }
-            })
-            .build()
-            .also {
-                it.setPlayer(p)
-                it.setMediaSessionToken(session?.sessionCompatToken)
-            }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        // 用户划掉任务且没有在播放时，顺手回收服务
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        }
+    }
+
     override fun onDestroy() {
-        notificationManager?.setPlayer(null)
         session?.release()
-        player?.release()
-        notificationManager = null
         session = null
-        player = null
         super.onDestroy()
     }
 
-    private inner class DescriptionAdapter : PlayerNotificationManager.MediaDescriptionAdapter {
-        override fun getCurrentContentTitle(player: androidx.media3.common.Player): CharSequence {
-            return player.currentMediaItem?.mediaMetadata?.title?.toString()
-                ?: getString(R.string.app_name)
-        }
-        override fun getCurrentContentText(player: androidx.media3.common.Player): CharSequence? {
-            return player.currentMediaItem?.mediaMetadata?.artist?.toString()
-        }
-        override fun getCurrentLargeIcon(
-            player: androidx.media3.common.Player,
-            callback: PlayerNotificationManager.BitmapCallback,
-        ): Bitmap? = null
-
-        override fun createCurrentContentIntent(player: androidx.media3.common.Player): PendingIntent? {
-            val intent = Intent(this@PlaybackService, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP
-            }
-            return PendingIntent.getActivity(
-                this@PlaybackService,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-        }
-    }
-
     companion object {
-        private const val NOTIFICATION_ID = 1001
-        private const val CHANNEL_ID = "echocanvas_playback"
+        private const val SESSION_ID = "EchoCanvasPlayback"
 
-        /** 启动服务入口 */
+        /** 由播放控制器在开始播放时调用；服务内部直接复用 App 的播放器。 */
         fun start(context: Context) {
-            val intent = Intent(context, PlaybackService::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            // 播放都由前台用户操作触发；若系统限制后台启动则忽略，前台播放不受影响
+            runCatching { context.startService(Intent(context, PlaybackService::class.java)) }
         }
     }
 }

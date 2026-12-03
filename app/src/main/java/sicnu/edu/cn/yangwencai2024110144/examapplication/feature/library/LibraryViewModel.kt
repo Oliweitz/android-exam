@@ -1,13 +1,17 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.library
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -30,6 +34,10 @@ class LibraryViewModel(
     private val _loading = MutableStateFlow(false)
 
     val loading: StateFlow<Boolean> = _loading.asStateFlow()
+
+    /** 导入结果：>=0 为成功数量，-1 为失败 */
+    private val _importResult = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val importResult: SharedFlow<Int> = _importResult.asSharedFlow()
 
     private val favorites = library.observeFavorites()
         .map { list -> list.map { it.mediaId }.toSet() }
@@ -59,6 +67,21 @@ class LibraryViewModel(
 
     fun setQuery(query: String) {
         _query.value = query
+    }
+
+    /** 把系统文件选择器选中的音频加入曲库。 */
+    fun importTracks(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            _loading.value = true
+            library.importTracks(uris)
+                .onSuccess { count ->
+                    library.refreshLibrary().onSuccess { _tracks.value = it }
+                    _importResult.tryEmit(count)
+                }
+                .onFailure { _importResult.tryEmit(-1) }
+            _loading.value = false
+        }
     }
 
     fun play(track: Track) {

@@ -39,14 +39,11 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
 
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
+                MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.DURATION,
-                MediaStore.Audio.Media.DATA,
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
-                    MediaStore.Audio.Media.AUDIO_URI else "_id",
             )
 
             val sortOrder = "${MediaStore.Audio.Media.DATE_ADDED} DESC"
@@ -59,8 +56,8 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
                     val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                     val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                     val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                     val durationCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                    val dataCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
 
                     while (c.moveToNext()) {
                         val id = c.getLong(idCol)
@@ -68,14 +65,14 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
                         val artist = c.getString(artistCol)
                         val album = c.getString(albumCol)
                         val durationMs = c.getLong(durationCol)
-                        val path = c.getString(dataCol)
-                        if (path == null) continue
-                        val uri = Uri.parse(path).toString()
+
+                        // 统一使用 content:// URI，兼容分区存储且 ExoPlayer 可直接播放
+                        val uri = ContentUris.withAppendedId(collection, id).toString()
 
                         // 封面 URI
                         val artUri = ContentUris.withAppendedId(
                             Uri.parse("content://media/external/audio/albumart"),
-                            id,
+                            c.getLong(albumIdCol),
                         ).toString()
 
                         tracks += Track(

@@ -1,5 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.fake
 
+import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,26 @@ class FakeLibraryRepository : LibraryRepository {
     override suspend fun refreshLibrary(): Result<List<Track>> = withContext(Dispatchers.IO) {
         delay(SCAN_DELAY_MS)
         Result.success(_tracks.value)
+    }
+
+    override suspend fun importTracks(uris: List<Uri>): Result<Int> {
+        var added = 0
+        uris.forEach { uri ->
+            val key = uri.toString()
+            if (_tracks.value.any { it.uri == key }) return@forEach
+            _tracks.update { list ->
+                list + Track(
+                    mediaId = -System.currentTimeMillis(),
+                    uri = key,
+                    title = uri.lastPathSegment ?: "导入音频",
+                    artist = null,
+                    album = null,
+                    durationMs = 0L
+                )
+            }
+            added++
+        }
+        return Result.success(added)
     }
 
     override suspend fun setFavorite(mediaId: Long, favorite: Boolean) {

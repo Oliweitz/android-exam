@@ -65,6 +65,16 @@
                 android:textColor="?attr/colorOnSurfaceVariant" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_library_import"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/spacing_sm"
+                android:text="@string/library_import"
+                android:textAllCaps="false"
+                app:cornerRadius="@dimen/radius_lg" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_play_all"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
