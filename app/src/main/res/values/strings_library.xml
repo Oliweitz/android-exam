@@ -17,6 +17,29 @@
     <string name="library_filter_all">全部</string>
     <string name="library_filter_favorites">收藏</string>
     <string name="library_filter_imported">已导入</string>
+
+    <!-- 歌单 -->
+    <string name="library_playlists_title">歌单</string>
+    <string name="library_playlist_create">新建歌单</string>
+    <string name="library_playlist_chip">%1$s · %2$d</string>
+    <string name="library_playlist_empty_hint">还没有歌单，点“新建歌单”创建第一个，长按歌曲即可加入。</string>
+    <string name="library_playlist_dialog_empty">这个歌单还没有歌曲，长按乐库里的歌曲即可加入。</string>
+    <string name="library_playlist_play_all">播放全部</string>
+    <string name="library_playlist_close">关闭</string>
+    <string name="library_playlist_delete">删除歌单</string>
+    <string name="library_playlist_delete_title">删除歌单？</string>
+    <string name="library_playlist_delete_body">只删除歌单，不会删除曲库或本地文件。</string>
+    <string name="library_playlist_delete_confirm">删除</string>
+    <string name="library_playlist_created">已创建歌单“%1$s”</string>
+    <string name="library_playlist_deleted">已删除歌单“%1$s”</string>
+    <string name="library_playlist_added">已将“%1$s”加入歌单“%2$s”</string>
+    <string name="library_playlist_name_hint">歌单名称</string>
+    <string name="library_playlist_name_empty">请输入歌单名称</string>
+    <string name="library_playlist_create_confirm">创建</string>
+    <string name="library_playlist_add_title">添加到歌单</string>
+    <string name="library_playlist_new_option">新建歌单…</string>
+    <string name="library_track_add_to_playlist">添加到歌单</string>
+    <string name="library_track_remove_from_library">移出曲库</string>
     <string name="library_remove_title">从曲库移除？</string>
     <string name="library_remove_body">只移出曲库，不会删除本地文件。</string>
     <string name="library_remove_confirm">移除</string>

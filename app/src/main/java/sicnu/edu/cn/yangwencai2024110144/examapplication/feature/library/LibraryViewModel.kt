@@ -14,18 +14,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import sicnu.edu.cn.yangwencai2024110144.examapplication.app.AppContainer
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.PlaybackController
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.LibraryRepository
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Playlist
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 
 data class LibraryItem(val track: Track, val favorite: Boolean)
 
 /** 乐库列表筛选：全部 / 收藏 / 用户导入 */
 enum class LibraryFilter { ALL, FAVORITES, IMPORTED }
+
+/** 乐库页的一次性事件（Snackbar / 歌单弹窗）。 */
+sealed interface LibraryEvent {
+    data class PlaylistCreated(val name: String) : LibraryEvent
+    data class PlaylistDeleted(val name: String) : LibraryEvent
+    data class AddedToPlaylist(val trackTitle: String, val playlistName: String) : LibraryEvent
+    data class OpenPlaylist(val playlist: Playlist, val tracks: List<Track>) : LibraryEvent
+}
 
 /**
  * 乐库状态机：曲库、收藏、搜索词、筛选四路 Flow combine 成最终列表；
@@ -51,6 +61,13 @@ class LibraryViewModel(
     /** 移除导入歌曲的结果 */
     private val _removeResult = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
     val removeResult: SharedFlow<Boolean> = _removeResult.asSharedFlow()
+
+    /** 歌单列表：名称 + 歌曲数量，随增删实时刷新。 */
+    val playlists: StateFlow<List<Playlist>> = library.observePlaylists()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
+
+    private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 4)
+    val events: SharedFlow<LibraryEvent> = _events.asSharedFlow()
 
     private val favorites = library.observeFavorites()
         .map { list -> list.map { it.mediaId }.toSet() }
@@ -150,6 +167,47 @@ class LibraryViewModel(
         viewModelScope.launch {
             library.setFavorite(item.track.mediaId, !item.favorite)
         }
+    }
+
+    // ---- 歌单 ----
+
+    /** 新建歌单；[trackToAdd] 不为空时顺手把这首歌加进去（长按歌曲 → 新建歌单）。 */
+    fun createPlaylist(name: String, trackToAdd: Track? = null) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            val id = library.createPlaylist(trimmed)
+            if (trackToAdd != null) library.addToPlaylist(id, trackToAdd.mediaId)
+            _events.tryEmit(LibraryEvent.PlaylistCreated(trimmed))
+        }
+    }
+
+    fun deletePlaylist(playlist: Playlist) {
+        viewModelScope.launch {
+            library.deletePlaylist(playlist.id)
+            _events.tryEmit(LibraryEvent.PlaylistDeleted(playlist.name))
+        }
+    }
+
+    fun addToPlaylist(playlist: Playlist, track: Track) {
+        viewModelScope.launch {
+            library.addToPlaylist(playlist.id, track.mediaId)
+            _events.tryEmit(LibraryEvent.AddedToPlaylist(track.title, playlist.name))
+        }
+    }
+
+    /** 读取歌单内容后交给页面弹出歌曲列表。 */
+    fun openPlaylist(playlist: Playlist) {
+        viewModelScope.launch {
+            val tracks = library.observePlaylistTracks(playlist.id).first()
+            _events.tryEmit(LibraryEvent.OpenPlaylist(playlist, tracks))
+        }
+    }
+
+    /** 从歌单开始播放；[startIndex] 超出范围时夹到首/尾。 */
+    fun playPlaylistTracks(tracks: List<Track>, startIndex: Int = 0) {
+        if (tracks.isEmpty()) return
+        playback.setQueue(tracks, startIndex.coerceIn(0, tracks.lastIndex))
     }
 
     companion object {

@@ -50,7 +50,16 @@ class AppContainer(context: Context) {
 
     val settings: SettingsRepository by lazy { FakeSettingsRepository(appContext) }
     val library: LibraryRepository by lazy { LibraryRepositoryImpl(appContext) }
-    val playback: PlaybackControllerImpl by lazy { PlaybackControllerImpl(appContext, mainScope) }
+
+    /**
+     * 播放器把解码后的 PCM 直接喂给播放声场，画布不再依赖 Visualizer/录音权限。
+     * `playbackFrames` 是惰性装配的，首次回调时才创建，不会形成初始化环。
+     */
+    val playback: PlaybackControllerImpl by lazy {
+        PlaybackControllerImpl(appContext, mainScope, pcmTap = { samples, length ->
+            playbackFrames.pushPcmSamples(samples, 0, length)
+        })
+    }
 
     /** 播放声场：PCM 直采 → Visualizer → 合成降级 三级降级 */
     val playbackFrames: FrameSourceManager by lazy {

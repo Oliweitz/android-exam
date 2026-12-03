@@ -21,6 +21,12 @@ class FakeLibraryRepository : LibraryRepository {
 
     private val _tracks = MutableStateFlow(seedTracks())
     private val _favorites = MutableStateFlow(setOf(102L, 105L))
+    private val _playlistTracks = MutableStateFlow(
+        mapOf(
+            1L to listOf(103L, 102L, 105L),
+            2L to listOf(101L, 106L)
+        )
+    )
     private val _playlists = MutableStateFlow(
         listOf(
             Playlist(id = 1L, name = "夜行", trackCount = 3),
@@ -34,6 +40,12 @@ class FakeLibraryRepository : LibraryRepository {
         }
 
     override fun observePlaylists(): Flow<List<Playlist>> = _playlists.asStateFlow()
+
+    override fun observePlaylistTracks(playlistId: Long): Flow<List<Track>> =
+        combine(_tracks, _playlistTracks) { tracks, membership ->
+            val byId = tracks.associateBy { it.mediaId }
+            membership[playlistId].orEmpty().mapNotNull { byId[it] }
+        }
 
     override suspend fun refreshLibrary(): Result<List<Track>> = withContext(Dispatchers.IO) {
         delay(SCAN_DELAY_MS)
@@ -64,6 +76,14 @@ class FakeLibraryRepository : LibraryRepository {
         val before = _tracks.value
         _tracks.update { list -> list.filterNot { it.mediaId == mediaId } }
         _favorites.update { it - mediaId }
+        _playlistTracks.update { map ->
+            map.mapValues { (_, ids) -> ids.filterNot { it == mediaId } }
+        }
+        _playlists.update { list ->
+            list.map { playlist ->
+                playlist.copy(trackCount = _playlistTracks.value[playlist.id].orEmpty().size)
+            }
+        }
         return _tracks.value.size != before.size
     }
 
@@ -76,20 +96,36 @@ class FakeLibraryRepository : LibraryRepository {
     override suspend fun createPlaylist(name: String): Long {
         val id = (_playlists.value.maxOfOrNull { it.id } ?: 0L) + 1L
         _playlists.update { it + Playlist(id = id, name = name) }
+        _playlistTracks.update { it + (id to emptyList()) }
         return id
     }
 
+    override suspend fun deletePlaylist(playlistId: Long) {
+        _playlists.update { list -> list.filterNot { it.id == playlistId } }
+        _playlistTracks.update { it - playlistId }
+    }
+
     override suspend fun addToPlaylist(playlistId: Long, mediaId: Long) {
-        _playlists.update { list ->
-            list.map { if (it.id == playlistId) it.copy(trackCount = it.trackCount + 1) else it }
+        if (mediaId in _playlistTracks.value[playlistId].orEmpty()) return
+        _playlistTracks.update { map ->
+            val ids = map[playlistId].orEmpty()
+            if (mediaId in ids) map else map + (playlistId to (ids + mediaId))
         }
+        syncPlaylistCount(playlistId)
     }
 
     override suspend fun removeFromPlaylist(playlistId: Long, mediaId: Long) {
+        if (mediaId !in _playlistTracks.value[playlistId].orEmpty()) return
+        _playlistTracks.update { map ->
+            map + (playlistId to map[playlistId].orEmpty().filterNot { it == mediaId })
+        }
+        syncPlaylistCount(playlistId)
+    }
+
+    private fun syncPlaylistCount(playlistId: Long) {
+        val count = _playlistTracks.value[playlistId].orEmpty().size
         _playlists.update { list ->
-            list.map {
-                if (it.id == playlistId) it.copy(trackCount = (it.trackCount - 1).coerceAtLeast(0)) else it
-            }
+            list.map { if (it.id == playlistId) it.copy(trackCount = count) else it }
         }
     }
 

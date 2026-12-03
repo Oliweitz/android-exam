@@ -24,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
  */
 class PcmCaptureSource(
     scope: CoroutineScope? = null,
+    /** 首次收到 PCM 数据时回调，让 FrameSourceManager 立即把活跃源切到 PCM。 */
+    private val onFirstData: (() -> Unit)? = null,
 ) : BaseAudioFrameSource(scope) {
 
     /** 是否真的有数据喂进来过——以此判断 availability */
@@ -33,8 +35,12 @@ class PcmCaptureSource(
 
     /** 由 Media3 AudioProcessor 调用，喂入原始 PCM float（单声道 [-1, 1]） */
     fun pushSamples(samples: FloatArray, offset: Int = 0, length: Int = samples.size - offset) {
+        if (length <= 0) return
         pipeline.pushSamples(samples, offset, length)
-        hasData = true
+        if (!hasData) {
+            hasData = true
+            onFirstData?.invoke()
+        }
     }
 
     /**

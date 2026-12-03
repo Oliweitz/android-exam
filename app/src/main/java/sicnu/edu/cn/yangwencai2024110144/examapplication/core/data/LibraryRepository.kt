@@ -9,6 +9,10 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 interface LibraryRepository {
     fun observeFavorites(): Flow<List<Track>>
     fun observePlaylists(): Flow<List<Playlist>>
+
+    /** 歌单内的歌曲，按加入顺序返回；歌曲被移出曲库后自动过滤。 */
+    fun observePlaylistTracks(playlistId: Long): Flow<List<Track>>
+
     suspend fun refreshLibrary(): Result<List<Track>>
 
     /** 把用户通过系统文件选择器选中的音频加入曲库，返回成功导入的数量。 */
@@ -18,7 +22,10 @@ interface LibraryRepository {
     suspend fun removeImportedTrack(mediaId: Long): Boolean
 
     suspend fun setFavorite(mediaId: Long, favorite: Boolean)
+
+    /** 新建歌单并返回 id；名称重复时由界面层提示，仓储不做去重。 */
     suspend fun createPlaylist(name: String): Long
+    suspend fun deletePlaylist(playlistId: Long)
     suspend fun addToPlaylist(playlistId: Long, mediaId: Long)
     suspend fun removeFromPlaylist(playlistId: Long, mediaId: Long)
 }
