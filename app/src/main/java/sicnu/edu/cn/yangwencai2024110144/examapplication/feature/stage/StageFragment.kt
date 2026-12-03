@@ -24,7 +24,9 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PaletteId
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualStyle
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.visual.VisualizerView
 import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.FragmentStageBinding
+import sicnu.edu.cn.yangwencai2024110144.examapplication.feature.workshop.WorkshopResult
 
 /**
  * 声场页：全屏画布 + 克制的播放控制。
@@ -66,7 +68,27 @@ class StageFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         setupChips()
         setupControls()
+        setupCanvasGestures()
+        setupWorkshopResult()
         observeState()
+    }
+
+    private fun setupCanvasGestures() {
+        binding.stageCanvas.setGestureListener(
+            object : VisualizerView.GestureListener {
+                override fun onStyleStep(direction: Int) = viewModel.stepStyle(direction)
+
+                override fun onPaletteStep(direction: Int) = viewModel.stepPalette(direction)
+
+                override fun onResetRequested() = viewModel.resetParams()
+            }
+        )
+    }
+
+    private fun setupWorkshopResult() {
+        parentFragmentManager.setFragmentResultListener(WorkshopResult.KEY, this) { _, bundle ->
+            viewModel.applyPresetById(bundle.getString(WorkshopResult.PRESET_ID))
+        }
     }
 
     private fun setupChips() {
@@ -144,6 +166,7 @@ class StageFragment : Fragment() {
                 }
                 launch { viewModel.frames.collect { binding.stageCanvas.submitFrame(it) } }
                 launch { viewModel.reducedMotion.collect { binding.stageCanvas.setReducedMotion(it) } }
+                launch { viewModel.quality.collect { binding.stageCanvas.setQuality(it) } }
                 launch { viewModel.micActive.collect(::renderMicState) }
                 launch { viewModel.events.collect(::handleEvent) }
             }
@@ -228,6 +251,12 @@ class StageFragment : Fragment() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 从工坊返回时，若保存了新预设则立即应用到画布。
+        viewModel.syncLastPreset()
+    }
+
     private fun hasRecordAudioPermission(): Boolean =
         ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
@@ -238,6 +267,7 @@ class StageFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        binding.stageCanvas.release()
         super.onDestroyView()
         _binding = null
     }

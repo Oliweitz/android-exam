@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -144,7 +145,7 @@ class PlaybackControllerImpl(
         scope.launch {
             while (isActive) {
                 updateState(emitPlaying = _state.value.isPlaying)
-                Thread.sleep(100)
+                delay(100)
             }
         }
 
@@ -262,7 +263,7 @@ class PlaybackControllerImpl(
 
         val delayMs = minutes * 60_000L
         sleepJob = scope.launch {
-            Thread.sleep(delayMs)
+            delay(delayMs)
             if (isPlaying()) {
                 internalPause()
             }

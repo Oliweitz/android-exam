@@ -7,6 +7,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceArbiter
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceArbiterImpl
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioSourceType
@@ -31,18 +32,25 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.data.fake.FakeShar
  * 当前接线状态：
  *   - 播放 / 音频帧 / 音源仲裁：侍家豪（A）的真实实现（Media3 + Visualizer + AudioRecord）
  *   - 曲库：MediaStore 扫描 + SAF 导入，收藏/歌单持久化
- *   - 画布渲染（B）与作品/每日/预设仓储（C）仍为占位实现，后续替换
+ *   - 画布渲染（B）：core.visual 真实渲染引擎
+ *   - 作品/每日/预设仓储（C）仍为占位实现，后续替换
  */
 class AppContainer(context: Context) {
 
     private val appContext = context.applicationContext
 
-    /** 默认调度器：帧转发、播放进度轮询都是阻塞式循环，不能占用主线程。 */
+    /** 音频帧转发、DSP 等重活走后台线程。 */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * ExoPlayer 只能在创建它的线程访问（Media3 会校验 application thread），
+     * 因此播放控制器的进度轮询与 session 读取都必须回到主线程。
+     */
+    private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     val settings: SettingsRepository by lazy { FakeSettingsRepository(appContext) }
     val library: LibraryRepository by lazy { LibraryRepositoryImpl(appContext) }
-    val playback: PlaybackControllerImpl by lazy { PlaybackControllerImpl(appContext, appScope) }
+    val playback: PlaybackControllerImpl by lazy { PlaybackControllerImpl(appContext, mainScope) }
 
     /** 播放声场：PCM 直采 → Visualizer → 合成降级 三级降级 */
     val playbackFrames: FrameSourceManager by lazy {
@@ -76,7 +84,10 @@ class AppContainer(context: Context) {
         // ExoPlayer 的 audioSessionId 在首次 prepare 后才有效，轮询到后绑定给 Visualizer
         appScope.launch {
             while (isActive) {
-                val sessionId = playback.audioSessionId()
+                // player.audioSessionId 也必须从主线程读取，否则 Media3 会抛线程校验异常。
+                val sessionId = withContext(Dispatchers.Main.immediate) {
+                    playback.audioSessionId()
+                }
                 if (sessionId > 0) {
                     playbackFrames.attachAudioSession(sessionId)
                     break

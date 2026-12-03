@@ -1,5 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -34,6 +35,8 @@ class MicFrameSource(
 
     override fun onIsUnavailable(): Boolean = record?.state != AudioRecord.STATE_INITIALIZED
 
+    // 权限由 AudioSourceArbiter / 页面在进入麦克风模式前检查；此处已捕获所有异常。
+    @SuppressLint("MissingPermission")
     override fun onStart() {
         val minBuf = AudioRecord.getMinBufferSize(
             sampleRate,

@@ -7,10 +7,11 @@
     android:background="@color/canvas_ink"
     tools:context=".feature.stage.StageFragment">
 
-    <sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage.StageCanvasView
+    <sicnu.edu.cn.yangwencai2024110144.examapplication.core.visual.VisualizerView
         android:id="@+id/stage_canvas"
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:contentDescription="@string/stage_canvas_desc" />
 
     <LinearLayout
         android:layout_width="match_parent"

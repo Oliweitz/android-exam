@@ -47,7 +47,7 @@
 
     <fragment
         android:id="@+id/nav_workshop"
-        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage.WorkshopFragment"
+        android:name="sicnu.edu.cn.yangwencai2024110144.examapplication.feature.workshop.WorkshopFragment"
         android:label="@string/stage_workshop">
         <argument
             android:name="presetId"
@@ -62,7 +62,7 @@
         android:label="@string/nav_gallery">
         <argument
             android:name="artworkId"
-            android:defaultValue="-1"
+            android:defaultValue="-1L"
             app:argType="long" />
         <deepLink app:uri="echocanvas://artwork/{artworkId}" />
     </fragment>

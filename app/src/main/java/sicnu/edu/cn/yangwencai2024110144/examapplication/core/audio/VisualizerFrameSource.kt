@@ -1,5 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio
 
+import android.annotation.SuppressLint
 import android.media.audiofx.Visualizer
 import kotlinx.coroutines.CoroutineScope
 
@@ -22,6 +23,7 @@ class VisualizerFrameSource(
     private val waveBuffer = ByteArray(captureSize)
     private val floatBuffer = FloatArray(captureSize)
 
+    @SuppressLint("MissingPermission")
     fun attach(audioSessionId: Int) {
         sessionId = audioSessionId
         // 已启动则重启以重新绑定
