@@ -6,6 +6,7 @@
     <string name="library_play_all">播放全部</string>
     <string name="library_import">添加音乐</string>
     <string name="library_imported">已添加 %1$d 首到曲库</string>
+    <string name="library_imported_none">没有新的音频可添加</string>
     <string name="library_import_failed">导入失败，请重试</string>
     <string name="library_permission_hint">未授予音乐读取权限，可通过“添加音乐”导入歌曲</string>
     <string name="library_count">共 %1$d 首</string>
