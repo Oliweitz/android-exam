@@ -1,5 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio
 
+import android.content.ContentResolver
 import android.content.ContentUris
 import android.database.Cursor
 import android.net.Uri
@@ -38,10 +39,10 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
 
             val projection = arrayOf(
                 MediaStore.Audio.Media._ID,
-                MediaStore.Audio.Media.DISPLAY_NAME,
                 MediaStore.Audio.Media.TITLE,
                 MediaStore.Audio.Media.ARTIST,
                 MediaStore.Audio.Media.ALBUM,
+                MediaStore.Audio.Media.ALBUM_ID,
                 MediaStore.Audio.Media.DURATION,
             )
 
@@ -55,6 +56,7 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
                     val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                     val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                     val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                    val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                     val durationCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
 
                     while (c.moveToNext()) {
@@ -63,13 +65,14 @@ class MediaStoreScanner(private val appContext: android.content.Context) {
                         val artist = c.getString(artistCol)
                         val album = c.getString(albumCol)
                         val durationMs = c.getLong(durationCol)
-                        // Scoped Storage 下不能依赖 DATA 路径，直接使用 MediaStore 内容 URI。
+
+                        // 统一使用 content:// URI，兼容分区存储且 ExoPlayer 可直接播放
                         val uri = ContentUris.withAppendedId(collection, id).toString()
 
                         // 封面 URI
                         val artUri = ContentUris.withAppendedId(
                             Uri.parse("content://media/external/audio/albumart"),
-                            id,
+                            c.getLong(albumIdCol),
                         ).toString()
 
                         tracks += Track(

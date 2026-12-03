@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.net.Uri
@@ -12,6 +11,7 @@ import android.os.Build
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.PlaybackState
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.RepeatMode
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
+import sicnu.edu.cn.yangwencai2024110144.examapplication.service.PlaybackService
 
 /**
  * PlaybackController 真实现：Media3 ExoPlayer 封装。
@@ -166,12 +167,24 @@ class PlaybackControllerImpl(
         currentIndex = startIndex
 
         val items = tracks.map { track ->
-            MediaItem.fromUri(Uri.parse(track.uri))
+            MediaItem.Builder()
+                .setUri(Uri.parse(track.uri))
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(track.title)
+                        .setArtist(track.artist)
+                        .setAlbumTitle(track.album)
+                        .apply { track.artworkUri?.let { setArtworkUri(Uri.parse(it)) } }
+                        .build()
+                )
+                .build()
         }
         player.setMediaItems(items, startIndex, 0L)
         player.prepare()
         player.playWhenReady = true
         requestAudioFocus()
+        // 拉起后台媒体服务：通知栏 / 锁屏 / 蓝牙按键与前台共用同一个播放器
+        PlaybackService.start(appContext)
         updateState()
     }
 
@@ -294,9 +307,9 @@ class PlaybackControllerImpl(
     @Suppress("DEPRECATION")
     private fun requestAudioFocus(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
                 .build()
             val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(attrs)
@@ -346,6 +359,9 @@ class PlaybackControllerImpl(
 
     /** Expose audio session id for VisualizerFrameSource / PCM capture (not part of interface) */
     fun audioSessionId(): Int = player.audioSessionId
+
+    /** 供 PlaybackService 建立 MediaSession / 系统媒体控制（与 App 内播放共用同一个 ExoPlayer） */
+    val exoPlayer: ExoPlayer get() = player
 
     /** 释放所有资源（App 结束时调用） */
     fun release() {

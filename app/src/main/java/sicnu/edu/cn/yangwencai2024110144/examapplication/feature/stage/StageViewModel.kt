@@ -108,13 +108,20 @@ class StageViewModel(
         }
     }
 
+    private var framesRequested = false
+
     /** 页面可见时才产生帧；退回后台立刻停掉，避免无谓功耗。 */
     fun startFrames() {
-        playbackFrames.start()
-        if (arbiter.active.value == AudioSourceType.MIC) micFrames.start()
+        framesRequested = true
+        if (arbiter.active.value == AudioSourceType.MIC) {
+            micFrames.start()
+        } else {
+            playbackFrames.start()
+        }
     }
 
     fun stopFrames() {
+        framesRequested = false
         playbackFrames.stop()
         micFrames.stop()
     }
@@ -190,6 +197,9 @@ class StageViewModel(
             return
         }
         if (arbiter.request(AudioSourceType.MIC)) {
+            // 麦克风独占：暂停播放并停掉播放帧源，避免双源串音与啸叫
+            if (playback.state.value.isPlaying) playback.playPause()
+            playbackFrames.stop()
             micFrames.start()
         } else {
             _events.tryEmit(StageEvent.MicBusy)
@@ -225,6 +235,8 @@ class StageViewModel(
     private fun releaseMic() {
         micFrames.stop()
         arbiter.release(AudioSourceType.MIC)
+        // 页面仍可见时恢复播放帧源
+        if (framesRequested) playbackFrames.start()
     }
 
     private fun applyParams(newParams: VisualParams) {

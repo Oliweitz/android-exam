@@ -1,10 +1,14 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.feature.stage
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.SeekBar
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -38,6 +42,18 @@ class StageFragment : Fragment() {
     }
 
     private var isSeeking = false
+    private var micToggleAfterGrant = false
+    private var autoPermissionRequested = false
+
+    /** RECORD_AUDIO：既是麦克风声场的前提，也是 Visualizer 实时频谱的系统要求。 */
+    private val requestRecordAudio =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted && micToggleAfterGrant) viewModel.toggleMic()
+            micToggleAfterGrant = false
+            if (!granted && _binding != null) {
+                Snackbar.make(binding.root, R.string.stage_mic_permission_hint, Snackbar.LENGTH_LONG).show()
+            }
+        }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -108,7 +124,14 @@ class StageFragment : Fragment() {
         binding.btnWorkshop.setOnClickListener {
             findNavController().navigate(R.id.action_stage_to_workshop)
         }
-        binding.btnMic.setOnClickListener { viewModel.toggleMic() }
+        binding.btnMic.setOnClickListener {
+            if (hasRecordAudioPermission()) {
+                viewModel.toggleMic()
+            } else {
+                micToggleAfterGrant = true
+                requestRecordAudio.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
         binding.btnCapture.setOnClickListener {
             viewModel.capture(binding.stageCanvas.capture())
         }
@@ -220,6 +243,12 @@ class StageFragment : Fragment() {
     override fun onStart() {
         super.onStart()
         viewModel.startFrames()
+        // 首次进入声场页申请录音权限，Visualizer 才能输出真实频谱
+        if (!hasRecordAudioPermission() && !autoPermissionRequested) {
+            autoPermissionRequested = true
+            micToggleAfterGrant = false
+            requestRecordAudio.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     override fun onResume() {
@@ -227,6 +256,10 @@ class StageFragment : Fragment() {
         // 从工坊返回时，若保存了新预设则立即应用到画布。
         viewModel.syncLastPreset()
     }
+
+    private fun hasRecordAudioPermission(): Boolean =
+        ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
 
     override fun onStop() {
         super.onStop()

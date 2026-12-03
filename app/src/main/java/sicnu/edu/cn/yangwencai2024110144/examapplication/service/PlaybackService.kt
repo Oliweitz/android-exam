@@ -2,66 +2,55 @@ package sicnu.edu.cn.yangwencai2024110144.examapplication.service
 
 import android.content.Context
 import android.content.Intent
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.annotation.OptIn
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import sicnu.edu.cn.yangwencai2024110144.examapplication.app.EchoCanvasApp
 
 /**
  * 后台播放服务：Media3 MediaSessionService。
  *
- * 职责：
- *   - 前台服务 + 媒体会话，锁屏 / 下拉栏 / 蓝牙媒体按钮可控制
- *   - 通知由 MediaSessionService 的默认媒体通知提供，不再手写
- *     PlayerNotificationManager（该 API 已在新版 Media3 移除）
- *
- * 注：当前工程尚未把 PlaybackControllerImpl 的 ExoPlayer 与该服务共享，
- * 本服务只保证媒体会话与后台播放壳可启动；接真机联调时由 A（侍家豪）收口。
+ * 与 [sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.PlaybackControllerImpl]
+ * **共用同一个 ExoPlayer**，因此前台 UI、通知栏、锁屏、耳机按键控制的是同一份播放状态。
+ * 通知与前台生命周期由 MediaSessionService 自动托管。
  */
+@OptIn(markerClass = [UnstableApi::class])
 class PlaybackService : MediaSessionService() {
 
-    private var player: ExoPlayer? = null
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
-        val p = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                /* handleAudioFocus= */ true
-            )
-            .build()
-        player = p
-        session = MediaSession.Builder(this, p)
+        val controller = (application as EchoCanvasApp).container.playback
+        session = MediaSession.Builder(this, controller.exoPlayer)
             .setId(SESSION_ID)
             .build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        // 用户划掉任务且没有在播放时，顺手回收服务
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+            stopSelf()
+        }
+    }
+
     override fun onDestroy() {
         session?.release()
-        player?.release()
         session = null
-        player = null
         super.onDestroy()
     }
 
     companion object {
         private const val SESSION_ID = "EchoCanvasPlayback"
 
-        /** 启动服务入口。 */
+        /** 由播放控制器在开始播放时调用；服务内部直接复用 App 的播放器。 */
         fun start(context: Context) {
-            val intent = Intent(context, PlaybackService::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
-            }
+            // 播放都由前台用户操作触发；若系统限制后台启动则忽略，前台播放不受影响
+            runCatching { context.startService(Intent(context, PlaybackService::class.java)) }
         }
     }
 }

@@ -319,4 +319,8 @@ gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 2. **工坊滑杆同步**：使用 Material Slider + 状态回流，程序化更新用 `syncing` 防回环。
 3. **P1 未做**：第 5 画风「流体织网」（AGSL/弹簧网格）、画风过渡编辑器、可选水印。
 4. **播放服务与音频编译修正**：本线只替换画布与工坊；音频/服务链路由 A 线负责。为让工程可编译并跑通验收，合并时对 A/D 线的既有阻塞做了最小修正：Media3 API 不匹配（`seekToNextMediaItem`、`RingBuffer` 索引、`Visualizer` 构造、通知服务）、`MediaStoreScanner` 的非法列、`MicFrameSource` 权限 lint、导航参数 `-1L`。行为语义未改变，最终仍由对应负责人复核。
-5. **声场空态 CTA 与底部面板重叠**（既有布局问题，非视觉引擎）：`stage_empty` 的两个按钮被 `stage_panel` 覆盖，无法点击；当前验收通过乐库播放进入主链路。建议 D 在声场页布局统一调整（隐藏空态期间的播放面板或重排 CTA）。
+5. **2026-12-03 合并 origin/main（PR #3 真实播放/曲库）**：音频与曲库采用 A 线真实实现，视觉/工坊/声场手势保留。集成时新增两项关键修复：
+   - ExoPlayer 只能在创建线程访问：播放控制器轮询改为主线程 scope，session 读取用 `withContext(Dispatchers.Main.immediate)`；
+   - 主线程轮询与睡眠定时由 `Thread.sleep` 改为挂起 `delay`，避免 ANR/启动卡在 Splash。
+   合并后在模拟器验证：MediaStore 导入并播放测试音频、降级帧源（拒绝录音权限时）可正常驱动画布。
+6. **声场空态 CTA 与底部面板重叠**（既有布局问题，非视觉引擎）：`stage_empty` 的两个按钮被 `stage_panel` 覆盖，无法点击；当前验收通过乐库播放进入主链路。建议 D 在声场页布局统一调整（隐藏空态期间的播放面板或重排 CTA）。
