@@ -18,7 +18,7 @@ object Fft {
         require(n > 0 && (n and (n - 1)) == 0) { "FFT size must be power of two, got $n" }
         require(imag.size == n)
 
-        // 位反转重排
+        // 位反转重排：把输入按二进制下标倒序排列，为后续蝶形运算做准备
         var j = 0
         for (i in 1 until n) {
             var bit = n ushr 1
@@ -33,7 +33,7 @@ object Fft {
             }
         }
 
-        // 蝶形运算
+        // 蝶形运算：len 从 2 倍增到 n，每级用旋转因子合并左右两半
         var len = 2
         while (len <= n) {
             val half = len ushr 1

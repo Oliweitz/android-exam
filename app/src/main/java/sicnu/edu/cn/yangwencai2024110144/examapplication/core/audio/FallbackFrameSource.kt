@@ -27,6 +27,11 @@ class FallbackFrameSource(
 
     override fun onIsUnavailable(): Boolean = false  // 永远可用
 
+    /**
+     * 合成一帧波形：
+     * 5 个不同频率的正弦叠加模拟乐器频段，每 500ms 加一次低频脉冲模拟节拍，
+     * 再叠少量白噪声让画面不呆板。用于无权限 / 模拟器场景的兜底演示。
+     */
     override fun produceSample(): FloatArray {
         // 节拍感：每 ~120ms 一次能量脉冲
         val beat = (tick * targetFrameIntervalMs) % 500L < 50L

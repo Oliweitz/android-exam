@@ -4,11 +4,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.dsp.AudioAnalysisPipeline
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
 
 /**
@@ -17,6 +19,9 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
  *   - 统一的 start/stop 生命周期
  *   - 产出线程（~60Hz 节拍），子类只需实现 [produceSample] 喂管线
  *   - 自动资源释放
+ *
+ * 每个帧源**独占一条分析管线**，避免播放路径与麦克风路径互相污染
+ * 频谱平滑 / onset 历史（两条路径可能先后切换，共享管线会残留旧状态）。
  */
 abstract class BaseAudioFrameSource(
     scope: CoroutineScope? = null,
@@ -29,6 +34,9 @@ abstract class BaseAudioFrameSource(
 
     @Volatile private var running: Boolean = false
     private var job: Job? = null
+
+    /** 本帧源独占的分析管线 */
+    protected val pipeline = AudioAnalysisPipeline()
 
     /** 60 Hz 目标节拍（~16.7ms 一帧） */
     protected open val targetFrameIntervalMs: Long = 16L
@@ -48,6 +56,11 @@ abstract class BaseAudioFrameSource(
     /** 子类返回 true 表示当前数据源不可用（例如 Visualizer 未绑定） */
     protected open fun onIsUnavailable(): Boolean = false
 
+    /**
+     * 启动帧循环：
+     * 每轮取一帧原始样本 → 分析管线产出一帧 AudioFrame → 写入 StateFlow，
+     * 再按目标帧间隔补足剩余时间，使节奏稳定在 ~60Hz。
+     */
     @Synchronized
     final override fun start() {
         if (running) return
@@ -67,11 +80,12 @@ abstract class BaseAudioFrameSource(
                 }
                 val elapsed = System.currentTimeMillis() - t0
                 val sleepFor = (targetFrameIntervalMs - elapsed).coerceAtLeast(0L)
-                if (sleepFor > 0) Thread.sleep(sleepFor)
+                if (sleepFor > 0) delay(sleepFor)
             }
         }
     }
 
+    /** 停止帧循环并释放子类持有的硬件资源（Visualizer / AudioRecord） */
     @Synchronized
     final override fun stop() {
         running = false
@@ -80,15 +94,12 @@ abstract class BaseAudioFrameSource(
         onStop()
     }
 
-    /** 子类可 override 使用自己的分析管线；默认走 [DefaultPipelineHolder] */
-    protected open fun analyze(sample: FloatArray, ts: Long): AudioFrame? =
-        DefaultPipelineHolder.pipeline.let { pipe ->
-            pipe.pushSamples(sample)
-            pipe.tryProduce(ts)
-        }
-}
+    /** 子类可 override 使用自定义分析方式；默认走本源独占管线 */
+    protected open fun analyze(sample: FloatArray, ts: Long): AudioFrame? {
+        pipeline.pushSamples(sample)
+        return pipeline.tryProduce(ts)
+    }
 
-/** 全局复用的分析管线实例（播放路径 / 麦克风路径各自独立） */
-internal object DefaultPipelineHolder {
-    val pipeline = sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.dsp.AudioAnalysisPipeline()
+    /** 当前估算 BPM（数据不足返回 null），供诊断 / 视觉层扩展使用 */
+    open fun currentBpm(): Float? = pipeline.currentBpm()
 }
