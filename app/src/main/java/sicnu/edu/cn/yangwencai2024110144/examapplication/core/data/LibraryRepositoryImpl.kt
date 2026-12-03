@@ -77,11 +77,10 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
     }
 
     override suspend fun setFavorite(mediaId: Long, favorite: Boolean) {
-        _favorites.update { current ->
-            if (favorite) current + mediaId else current - mediaId
-        }
+        val updated = _favorites.value.let { if (favorite) it + mediaId else it - mediaId }
+        _favorites.value = updated
         prefs.edit()
-            .putStringSet(KEY_FAVORITES, _favorites.value.map { it.toString() }.toSet())
+            .putStringSet(KEY_FAVORITES, updated.map { it.toString() }.toSet())
             .apply()
     }
 
@@ -122,7 +121,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
             val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: 0L
             Track(
-                mediaId = -System.currentTimeMillis() - (title.hashCode() and 0xFF),
+                mediaId = nextImportedId(uri),
                 uri = uri.toString(),
                 title = title,
                 artist = artist,
@@ -134,6 +133,16 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
         } finally {
             runCatching { retriever.release() }
         }
+    }
+
+    /**
+     * 导入歌曲的 id：基于 URI 哈希生成，稳定且不与 MediaStore 的正数 id 冲突；
+     * 同一批导入也不会因为时间相同而撞号。
+     */
+    private fun nextImportedId(uri: Uri): Long {
+        var id = -IMPORTED_ID_BASE - (uri.toString().hashCode().toLong() and 0xFFFF_FFFFL)
+        while (importedTracks.any { it.mediaId == id }) id -= 1
+        return id
     }
 
     // ---- 持久化 ----
@@ -209,6 +218,7 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
     }
 
     private companion object {
+        const val IMPORTED_ID_BASE = 10_000L
         const val PREFS_NAME = "echo_library"
         const val KEY_FAVORITES = "favorites"
         const val KEY_IMPORTED = "imported_tracks"

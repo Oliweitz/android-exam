@@ -38,6 +38,7 @@ class LibraryFragment : Fragment() {
     )
 
     private var permissionRequested = false
+    private var hadMusicPermission = false
 
     /** 系统文件选择器：把任意音频加入曲库 */
     private val pickAudio = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
@@ -54,9 +55,12 @@ class LibraryFragment : Fragment() {
     private val requestMusicPermission =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
             if (result.values.any { it }) {
+                hadMusicPermission = true
                 viewModel.refresh()
             } else {
-                Snackbar.make(binding.root, R.string.library_permission_hint, Snackbar.LENGTH_LONG).show()
+                _binding?.root?.let {
+                    Snackbar.make(it, R.string.library_permission_hint, Snackbar.LENGTH_LONG).show()
+                }
             }
         }
 
@@ -78,28 +82,36 @@ class LibraryFragment : Fragment() {
         binding.btnPlayAll.setOnClickListener { viewModel.playAll() }
         binding.btnLibraryDemo.setOnClickListener { viewModel.playDemo() }
         binding.btnLibraryImport.setOnClickListener { pickAudio.launch(arrayOf("audio/*")) }
-        ensureMusicPermission()
+        hadMusicPermission = hasMusicPermission()
+        if (!hadMusicPermission) requestMusicPermissionOnce()
         observeState()
     }
 
+    override fun onStart() {
+        super.onStart()
+        // 从系统设置返回、权限由无变有时补一次扫描
+        if (!hadMusicPermission && hasMusicPermission()) {
+            hadMusicPermission = true
+            viewModel.refresh()
+        }
+    }
+
     /** 未授权时主动申请音乐读取权限；拒绝后仍可使用“添加音乐”导入的歌曲。 */
-    private fun ensureMusicPermission() {
-        val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    private fun requestMusicPermissionOnce() {
+        if (permissionRequested) return
+        permissionRequested = true
+        requestMusicPermission.launch(musicPermissions())
+    }
+
+    private fun musicPermissions(): Array<String> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arrayOf(Manifest.permission.READ_MEDIA_AUDIO)
         } else {
             arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
         }
-        val granted = permissions.all {
-            ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
-        }
-        if (granted) {
-            if (permissionRequested) viewModel.refresh()
-            return
-        }
-        if (!permissionRequested) {
-            permissionRequested = true
-            requestMusicPermission.launch(permissions)
-        }
+
+    private fun hasMusicPermission(): Boolean = musicPermissions().all {
+        ContextCompat.checkSelfPermission(requireContext(), it) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun observeState() {
@@ -120,10 +132,10 @@ class LibraryFragment : Fragment() {
                 }
                 launch {
                     viewModel.importResult.collect { count ->
-                        val message = if (count >= 0) {
-                            getString(R.string.library_imported, count)
-                        } else {
-                            getString(R.string.library_import_failed)
+                        val message = when {
+                            count > 0 -> getString(R.string.library_imported, count)
+                            count == 0 -> getString(R.string.library_imported_none)
+                            else -> getString(R.string.library_import_failed)
                         }
                         Snackbar.make(binding.root, message, Snackbar.LENGTH_SHORT).show()
                     }

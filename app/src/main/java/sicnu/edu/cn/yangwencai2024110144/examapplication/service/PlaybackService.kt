@@ -1,11 +1,13 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.service
 
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import sicnu.edu.cn.yangwencai2024110144.examapplication.MainActivity
 import sicnu.edu.cn.yangwencai2024110144.examapplication.app.EchoCanvasApp
 
 /**
@@ -25,6 +27,15 @@ class PlaybackService : MediaSessionService() {
         val controller = (application as EchoCanvasApp).container.playback
         session = MediaSession.Builder(this, controller.exoPlayer)
             .setId(SESSION_ID)
+            // 点击通知/锁屏卡片回到 App，避免只回到系统媒体面板
+            .setSessionActivity(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    Intent(this, MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+            )
             .build()
     }
 
