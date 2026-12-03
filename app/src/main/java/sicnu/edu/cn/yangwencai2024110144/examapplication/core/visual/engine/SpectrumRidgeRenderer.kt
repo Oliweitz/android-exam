@@ -36,6 +36,13 @@ class SpectrumRidgeRenderer : VisualRenderer {
     }
     private val glowPaint = Paint(linePaint)
 
+    /**
+     * 绘制一帧频谱山。
+     *
+     * 1. 节拍到来时抬高 beatBoost，之后指数衰减，让山脊在鼓点上“跳一下”；
+     * 2. 每 36ms 把当前频谱平滑后写入一次历史环形缓冲（与屏幕帧率解耦）；
+     * 3. 按“由远到近”的顺序绘制可见历史层：远的更高/更暗，近的更低/更亮。
+     */
     override fun draw(canvas: Canvas, ctx: RenderContext) {
         if (ctx.width <= 0 || ctx.height <= 0) return
         val dt = ctx.dtSec
@@ -46,12 +53,14 @@ class SpectrumRidgeRenderer : VisualRenderer {
         }
         beatBoost = RenderMath.approach(beatBoost, 0f, 0.22f, dt)
 
+        // 固定 36ms 推送一次，避免 120Hz 设备把历史层数迅速吃满。
         pushAccumulator += dt
         if (pushAccumulator >= PUSH_INTERVAL_SEC || filled == 0) {
             pushAccumulator = 0f
             push(ctx)
         }
 
+        // 画质决定最多展示多少层历史；历史还没填满时只画已有的层。
         val visible = minOf(ctx.quality.ridgeHistory, filled)
         if (visible <= 0) return
 
@@ -61,6 +70,12 @@ class SpectrumRidgeRenderer : VisualRenderer {
         }
     }
 
+    /**
+     * 把当前频谱写入历史。
+     *
+     * 每个频段先用与 smoothing 相关的时间常数做一阶平滑，再整行拷入环形数组。
+     * 平滑能避免单帧频谱抖动导致山脊“毛刺”，也让滑杆调节有连续手感。
+     */
     private fun push(ctx: RenderContext) {
         val tau = 0.02f + ctx.smoothing * 0.16f
         val raw = ctx.frame.spectrum
@@ -73,6 +88,14 @@ class SpectrumRidgeRenderer : VisualRenderer {
         if (filled < MAX_HISTORY) filled++
     }
 
+    /**
+     * 绘制一层山脊。
+     *
+     * [age] 越大表示越旧、越“远”；[depth] 把 age 归一化到 0..1：
+     * - 基线 baseY 从 78% 高度抬到 58%（远层更靠上，形成纵深）；
+     * - 峰值与透明度随 depth 衰减（远层更矮、更淡）；
+     * - 只给最近的 24% 层画描边/光晕，控制 GPU 开销。
+     */
     private fun drawLayer(
         canvas: Canvas,
         ctx: RenderContext,
@@ -101,12 +124,14 @@ class SpectrumRidgeRenderer : VisualRenderer {
         var prevX = 0f
         var prevY = baseY - history[index * bins] * amplitude
         ridgePath.moveTo(prevX, prevY)
+        // 填充路径从底部起笔，形成“山体”而不是悬空的线。
         fillPath.moveTo(0f, height)
         fillPath.lineTo(prevX, prevY)
 
         for (i in 1 until bins) {
             val x = width * i / (bins - 1).toFloat()
             val y = baseY - history[index * bins + i] * amplitude
+            // 用中点二次贝塞尔平滑 64 个频段之间的折角。
             val midX = (prevX + x) * 0.5f
             val midY = (prevY + y) * 0.5f
             ridgePath.quadTo(prevX, prevY, midX, midY)
@@ -125,6 +150,7 @@ class SpectrumRidgeRenderer : VisualRenderer {
         )
         canvas.drawPath(fillPath, fillPaint)
 
+        // 只有最前面的几层需要描边和光晕：远处层数多，但贡献的细节很少。
         if (depth < 0.24f) {
             glowPaint.strokeWidth = 6f + ctx.glow * 12f
             glowPaint.color = RenderMath.withAlpha(

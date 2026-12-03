@@ -34,6 +34,16 @@ class RadialHaloRenderer : VisualRenderer {
     private var rotation = 0f
     private var level = 0f
 
+    /**
+     * 绘制一帧环形声纹。
+     *
+     * 步骤：
+     * 1. 平滑电平；节拍到来时在固定数组中占一个“扩散环”槽位；
+     * 2. 非减少动效时推进整体旋转与扩散环年龄；
+     * 3. 画多层低透明度底色圆，制造中心能量核的辉光；
+     * 4. 画三圈极坐标声纹：频谱沿圆周映射，第二圈反向旋转，第三圈额外混入波形；
+     * 5. 画中心核与尚未消散的节拍扩散环。
+     */
     override fun draw(canvas: Canvas, ctx: RenderContext) {
         if (ctx.width <= 0 || ctx.height <= 0) return
         val width = ctx.width.toFloat()
@@ -42,6 +52,7 @@ class RadialHaloRenderer : VisualRenderer {
 
         level = RenderMath.approach(level, ctx.frame.level, 0.25f, dt)
 
+        // 节拍扩散环：最多同时存在 PULSE_COUNT 个，新节拍复用最老的槽位。
         if (ctx.frame.beatSequence != lastBeatSequence) {
             lastBeatSequence = ctx.frame.beatSequence
             pulseAge[pulseCursor] = 0f
@@ -60,6 +71,7 @@ class RadialHaloRenderer : VisualRenderer {
         val cy = height * 0.46f
         val base = ctx.minDimension * 0.20f
 
+        // 背景辉光：层数随画质，越外层越淡。
         for (pass in 0 until ctx.quality.glowPasses) {
             fillPaint.color = RenderMath.withAlpha(
                 ctx.palette.glow,
@@ -68,6 +80,7 @@ class RadialHaloRenderer : VisualRenderer {
             canvas.drawCircle(cx, cy, base * (1.5f + pass * 0.65f), fillPaint)
         }
 
+        // 性能档减少圆周采样点，其余档位 96 段足以看起来圆滑。
         val segments = if (ctx.quality.tier == QualityTier.PERFORMANCE) 64 else 96
         val bins = ctx.frame.spectrum.size
         val waves = ctx.frame.waveform.size
@@ -75,11 +88,13 @@ class RadialHaloRenderer : VisualRenderer {
 
         for (ring in 0 until 3) {
             ringPath.reset()
+            // 第二圈反向旋转，三圈之间形成轻微的“对切”动态。
             val direction = if (ring == 1) -1f else 1f
             val ringBase = base * (1f + ring * 0.22f)
             for (seg in 0..segments) {
                 val angle = seg / segments.toFloat() * TWO_PI +
                     rotation * direction * (1f + ring * 0.2f)
+                // 把圆周等分成 64 个频段；第三圈再叠加 256 点波形。
                 val bin = ctx.frame.spectrum[(seg * bins / segments) % bins]
                 val wave = if (ring == 2) {
                     ctx.frame.waveform[(seg * waves / segments) % waves]
@@ -101,6 +116,7 @@ class RadialHaloRenderer : VisualRenderer {
                 2 -> ctx.palette.glow
                 else -> ctx.palette.line
             }
+            // 每圈先画一层粗光晕，再画细主线；外层圈稍细稍淡。
             glowPaint.strokeWidth = 5f + ctx.glow * 12f * (1f - ring * 0.2f)
             glowPaint.color = RenderMath.withAlpha(color, 0.10f + ctx.glow * 0.12f)
             canvas.drawPath(ringPath, glowPaint)
@@ -110,12 +126,14 @@ class RadialHaloRenderer : VisualRenderer {
             canvas.drawPath(ringPath, strokePaint)
         }
 
+        // 中心能量核：随电平轻微变大、变亮。
         fillPaint.color = RenderMath.withAlpha(
             ctx.palette.line,
             0.50f + level * 0.40f
         )
         canvas.drawCircle(cx, cy, base * 0.05f + level * base * 0.05f, fillPaint)
 
+        // 扩散环：age 从 0 到 1，半径扩大、描边变细、透明度衰减到 0。
         if (!ctx.reducedMotion) {
             for (i in pulseAge.indices) {
                 val age = pulseAge[i]

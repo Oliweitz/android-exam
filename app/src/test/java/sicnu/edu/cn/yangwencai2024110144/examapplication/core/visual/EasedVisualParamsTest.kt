@@ -6,8 +6,13 @@ import org.junit.Test
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.VisualParams
 import kotlin.math.abs
 
+/**
+ * EasedVisualParams 回归测试：保证参数过渡既“会动”又“会停”，
+ * 且任何极端目标值都不会把 NaN/越界值带进渲染层。
+ */
 class EasedVisualParamsTest {
 
+    /** 连续 240 帧（约 4 秒）逼近后，6 个参数都应基本到达目标值。 */
     @Test
     fun approachesTargetSmoothlyAndConverges() {
         val eased = EasedVisualParams(VisualParams())
@@ -29,6 +34,7 @@ class EasedVisualParamsTest {
         assertTrue(abs(eased.motion - 1f) < 0.01f)
     }
 
+    /** snapTo 必须夹取越界/负数目标，而不是原样写入。 */
     @Test
     fun snapClampsExtremeTargets() {
         val eased = EasedVisualParams(VisualParams())
@@ -50,6 +56,7 @@ class EasedVisualParamsTest {
         assertEquals(0f, eased.motion, 0f)
     }
 
+    /** 构造时应采用传入参数，而不是固定默认值（保证预设打开后第一帧就是正确形态）。 */
     @Test
     fun approachStartsFromProvidedParams() {
         val eased = EasedVisualParams(VisualParams())

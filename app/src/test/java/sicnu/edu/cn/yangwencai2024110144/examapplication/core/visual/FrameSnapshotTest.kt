@@ -6,8 +6,13 @@ import org.junit.Test
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.AudioFrame
 import kotlin.math.abs
 
+/**
+ * FrameSnapshot 回归测试：音频层允许任意帧长/帧率，视觉层必须能稳定消化。
+ * 重点验证：重采样、节拍冷却、电平升起与静音衰减、null 帧处理。
+ */
 class FrameSnapshotTest {
 
+    /** 4 点波形 / 2 点频谱也应被重采样到 256 / 64，且满幅输入保持满幅。 */
     @Test
     fun resamplesArbitraryFrameLengths() {
         val snapshot = FrameSnapshot()
@@ -19,6 +24,7 @@ class FrameSnapshotTest {
         assertTrue(snapshot.spectrum.all { it > 0.99f })
     }
 
+    /** 100ms 内的连续 beat 只计一次，避免高频脉冲把画面闪花。 */
     @Test
     fun beatSequenceHonoursCooldown() {
         val snapshot = FrameSnapshot()
@@ -32,6 +38,10 @@ class FrameSnapshotTest {
         assertEquals(2L, snapshot.beatSequence)
     }
 
+    /**
+     * 有音频时 level 上升、波形保留；超过过期阈值后两者都衰减。
+     * 这是“音频停了画面优雅回落而不是瞬间归零”的核心行为。
+     */
     @Test
     fun levelRisesWithAudioAndDecaysWhenStale() {
         val snapshot = FrameSnapshot()
@@ -67,6 +77,7 @@ class FrameSnapshotTest {
         )
     }
 
+    /** 提交 null 帧应立即把目标电平归零，并在后续帧持续衰减波形。 */
     @Test
     fun nullFrameStartsSilentDecay() {
         val snapshot = FrameSnapshot()
@@ -83,6 +94,7 @@ class FrameSnapshotTest {
         assertEquals(0f, snapshot.targetLevel, 0f)
     }
 
+    /** 构造任意长度、任意电平的测试帧；内容全 1 便于断言重采样结果。 */
     private fun frameOfSize(
         waveSize: Int,
         spectrumSize: Int,

@@ -55,18 +55,32 @@ class VisualizerView @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    /** 手势 API：由页面接入参数系统，画布本身不持有业务状态。 */
+    /**
+     * 手势 API：由页面接入参数系统，画布本身不持有业务状态。
+     * 画布只识别“意图”（换画风/换配色/冻结/重置），真正的参数变更由 ViewModel 决定。
+     */
     interface GestureListener {
+        /** 左右滑动：direction = +1 下一个画风，-1 上一个画风。 */
         fun onStyleStep(direction: Int) {}
+
+        /** 上下滑动：direction = +1 下一套配色，-1 上一套配色。 */
         fun onPaletteStep(direction: Int) {}
+
+        /** 长按开始/结束冻结。 */
         fun onFreezeChanged(frozen: Boolean) {}
+
+        /** 双击回到默认参数。 */
         fun onResetRequested() {}
     }
 
+    /** 共享背景层（渐变 + 暗角 + 光晕）。 */
     private val backgroundPainter = BackgroundPainter()
+
+    /** API 33+ 才有 AGSL；低版本保持 null，由 BackgroundPainter 走 Canvas 回退。 */
     private val auraShader: AuraShader? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) createAuraShader() else null
 
+    /** 四种画风策略，下标与 VisualStyle.ordinal 对齐，切换时按 ordinal 取渲染器。 */
     private val renderers: Array<VisualRenderer> = arrayOf(
         BreathingLineRenderer(),
         SpectrumRidgeRenderer(),
@@ -74,43 +88,61 @@ class VisualizerView @JvmOverloads constructor(
         RadialHaloRenderer()
     )
 
+    /** 每帧原地更新的共享上下文：尺寸/时间/音频快照/配色/画质。 */
     private val renderContext = RenderContext()
+
+    /** p95 帧耗时反馈的自适应画质控制器。 */
     private val qualityController = QualityController()
+
+    /** 参数的“当前值”，逐帧逼近 targetParams，实现 morphing。 */
     private val easedParams = EasedVisualParams(VisualParams())
 
+    /** 参数的“目标值”，由 setParams/setPreset 写入。 */
     private var targetParams = VisualParams()
     private var qualitySetting = RenderQuality.AUTO
     private var reducedMotion = false
+
+    /** 长按冻结：冻结时 dt=0，相位/音频平滑/粒子全部停住，但保留最后一帧形态。 */
     private var frozen = false
     private var gestureListener: GestureListener? = null
 
+    // ---- 画风过渡：旧渲染器 320ms 淡出，新渲染器全量绘制 ----
     private var activeStyle = VisualStyle.BREATHING_LINE
     private var previousStyle: VisualStyle? = null
     private var styleTransitionStartNanos = 0L
 
+    // ---- 配色过渡：300ms 逐通道插值；from 是切换瞬间的快照 ----
     private var paletteFrom: VisualPalette = VisualPalettes.AURORA
     private var paletteTo: VisualPalette = VisualPalettes.AURORA
     private var paletteTransitionStartNanos = 0L
     private var paletteTransitioning = false
 
+    /** 累计动画时间（秒）；只受 motion 影响，与屏幕真实时间解耦。 */
     private var phaseSec = 0f
     private var lastDrawNanos = 0L
 
+    // ---- 遥测：500ms 窗口 FPS、掉帧计数、当前画质档位 ----
     private var fps = 0f
     private var fpsFrames = 0
     private var fpsWindowStartMs = 0L
     private var droppedFrames = 0L
     private var lastProfile: QualityProfile = QualityProfile.BALANCED
 
+    // ---- 低画质离屏缓冲：按 renderScale 渲染后放大到屏幕 ----
     private var offscreenBitmap: Bitmap? = null
     private var offscreenCanvas: Canvas? = null
     private val offscreenPaint = Paint(Paint.FILTER_BITMAP_FLAG)
 
+    // ---- 手势状态 ----
     private var longPressActive = false
     private var downX = 0f
     private var downY = 0f
     private var windowVisible = true
 
+    /**
+     * 系统手势检测器只负责“双击重置”和“长按冻结”；
+     * 滑动的方向/阈值由 onTouchEvent 自己判断，以便区分切画风与切配色。
+     */
     private val gestureDetector = GestureDetector(
         context,
         object : GestureDetector.SimpleOnGestureListener() {
@@ -125,6 +157,7 @@ class VisualizerView @JvmOverloads constructor(
                 if (frozen) return
                 frozen = true
                 longPressActive = true
+                // 冻结后不再预约下一帧，只保留当前画面；抬手时恢复。
                 lastDrawNanos = 0L
                 gestureListener?.onFreezeChanged(true)
                 invalidate()
@@ -133,6 +166,7 @@ class VisualizerView @JvmOverloads constructor(
     )
 
     init {
+        // 画布不参与焦点竞争，避免把页面的无障碍焦点/输入焦点抢过来。
         isFocusable = false
     }
 
@@ -145,15 +179,28 @@ class VisualizerView @JvmOverloads constructor(
      * 约定：不修改传入数组，只拷贝到内部固定缓冲。
      */
     fun submitFrame(frame: AudioFrame?) {
+        // 帧提交只更新快照；真正的平滑/衰减在下一帧 advance() 里做。
         renderContext.frame.submit(frame, SystemClock.elapsedRealtime())
         if (frozen) return
         if (reducedMotion) {
+            // 减少动效时按普通 invalidate 重绘，不跟 vsync 连续刷帧。
             invalidate()
         } else {
+            // 与屏幕刷新对齐，避免主线程空转。
             postInvalidateOnAnimation()
         }
     }
 
+    /**
+     * 更新目标视觉参数。
+     *
+     * 这里只做三件事：
+     * 1. 夹取坏数据；
+     * 2. 如果画风/配色变了，记录过渡起点（画风交叉淡入、配色逐通道插值）；
+     * 3. 其余 6 个数值参数交给 EasedVisualParams 逐帧逼近。
+     *
+     * 页面可以在滑杆拖动时高频调用，不会因此分配对象。
+     */
     fun setParams(newParams: VisualParams) {
         val clamped = newParams.clamped()
         val old = targetParams
@@ -178,10 +225,15 @@ class VisualizerView @JvmOverloads constructor(
         invalidate()
     }
 
+    /** 应用一个预设：本质上只是把预设里的参数交给 [setParams]，过渡逻辑完全复用。 */
     fun setPreset(preset: VisualPreset) {
         setParams(preset.params)
     }
 
+    /**
+     * 设置画质。AUTO 交给 QualityController 自适应；固定档位则锁定预算。
+     * 实际渲染预算变化会在下一帧的 onDraw 中通过 [QualityProfile] 生效。
+     */
     fun setQuality(quality: RenderQuality) {
         if (qualitySetting == quality) return
         qualitySetting = quality
@@ -189,6 +241,12 @@ class VisualizerView @JvmOverloads constructor(
         invalidate()
     }
 
+    /**
+     * 减少动效模式（无障碍）。
+     *
+     * 开启时立即把缓动参数对齐到目标、结束正在进行的画风/配色过渡，
+     * 并停止自发帧循环（只在 submitFrame/setParams 时重绘），从而减少视觉刺激与功耗。
+     */
     fun setReducedMotion(enabled: Boolean) {
         if (reducedMotion == enabled) return
         reducedMotion = enabled
@@ -217,6 +275,7 @@ class VisualizerView @JvmOverloads constructor(
             return null
         }
         val canvas = Canvas(bitmap)
+        // 截图用独立的背景 painter，避免污染屏幕侧的 shader 缓存。
         val painter = BackgroundPainter()
         renderScene(
             canvas = canvas,
@@ -244,6 +303,10 @@ class VisualizerView @JvmOverloads constructor(
         return bitmap
     }
 
+    /**
+     * 导出渲染遥测：500ms 窗口平均 FPS、最近窗口 p95 帧耗时、掉帧计数与当前画质档位。
+     * 调试面板/性能报告直接读取这里，不侵入渲染内部。
+     */
     fun telemetry(): RenderTelemetry = RenderTelemetry(
         fps = fps,
         p95FrameMs = qualityController.p95FrameMs,
@@ -251,6 +314,7 @@ class VisualizerView @JvmOverloads constructor(
         qualityLevel = qualityController.profile.tier.label
     )
 
+    /** 接入页面手势；传 null 时画布不消费触摸事件，交给父布局。 */
     fun setGestureListener(listener: GestureListener?) {
         gestureListener = listener
         isClickable = listener != null
@@ -269,6 +333,18 @@ class VisualizerView @JvmOverloads constructor(
     // 帧循环
     // ---------------------------------------------------------------------
 
+    /**
+     * 帧循环入口。
+     *
+     * 顺序：
+     * 1. 计算真实帧间隔 dt（首次绘制/尺寸变化后用 16.6ms 占位）；
+     * 2. 推进参数缓动、相位与音频平滑（冻结时跳过）；
+     * 3. 把本帧耗时喂给画质控制器，档位变化时丢弃旧离屏缓冲；
+     * 4. 按预算选择：低画质先进离屏位图再放大，否则直接整屏渲染；
+     * 5. 更新 FPS/掉帧统计，并预约下一帧（不可见/冻结/减少动效时不预约）。
+     *
+     * 稳态下这里不创建任何对象；离屏位图只在尺寸/档位变化时重建。
+     */
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
@@ -280,10 +356,12 @@ class VisualizerView @JvmOverloads constructor(
             ((nowNanos - lastDrawNanos) / 1_000_000f).coerceIn(0.1f, 100f)
         }
         lastDrawNanos = nowNanos
+        // 冻结时 dt=0；卡顿后的超大 dt 会被夹到 50ms，避免画面跳变。
         val dtSec = if (frozen) 0f else (rawFrameMs / 1000f).coerceIn(0.001f, 0.05f)
 
         if (!frozen) advance(dtSec)
 
+        // 冻结/减少动效时用固定 16.6ms 计入统计，避免“暂停”被误判为帧率很高。
         val measured = if (frozen || reducedMotion) DEFAULT_FRAME_MS else rawFrameMs
         val profile = qualityController.onFrame(measured)
         if (profile !== lastProfile) {
@@ -313,6 +391,14 @@ class VisualizerView @JvmOverloads constructor(
         scheduleNextFrame()
     }
 
+    /**
+     * 推进“时间相关”的状态：
+     * - 6 个参数向目标值缓动；
+     * - phaseSec 按 motion 加快/减慢；
+     * - 音频快照做电平平滑与静音衰减。
+     *
+     * 减少动效时不推进相位与缓动，只 snap 到目标参数。
+     */
     private fun advance(dtSec: Float) {
         if (reducedMotion) {
             easedParams.snapTo(targetParams)
@@ -329,6 +415,12 @@ class VisualizerView @JvmOverloads constructor(
         )
     }
 
+    /**
+     * 低画质路径：按 [scale] 缩小渲染到离屏位图，再一次性放大绘制到屏幕。
+     *
+     * 目的是把像素填充成本降到 scale²，代价是轻微模糊；离屏分配失败时
+     * 自动退回全分辨率直绘，保证画面不断档。
+     */
     private fun drawScaled(canvas: Canvas, scale: Float, dtSec: Float, nowNanos: Long) {
         val targetWidth = max(1, (width * scale).toInt())
         val targetHeight = max(1, (height * scale).toInt())
@@ -366,6 +458,15 @@ class VisualizerView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    /**
+     * 屏幕与离屏渲染共用的场景绘制。
+     *
+     * 同一套代码保证“截图/海报与屏幕视觉一致”：
+     * 1. 用目标尺寸与当前缓动参数填充 RenderContext；
+     * 2. 解析本帧配色（可能处于 morph 中）；
+     * 3. 先画共享背景，再画画风过渡的旧层（淡出），最后画当前画风；
+     * 4. [finishTransitions] 允许本次绘制结束后把过渡标记置为完成（离屏截图传 false）。
+     */
     private fun renderScene(
         canvas: Canvas,
         targetWidth: Int,
@@ -419,6 +520,11 @@ class VisualizerView @JvmOverloads constructor(
         renderers[activeStyle.ordinal].draw(canvas, renderContext)
     }
 
+    /**
+     * 计算本帧实际使用的配色：
+     * 过渡中按 easeInOutCubic 插值；[finishTransitions] 为 true 且过渡结束时
+     * 落定到目标配色并关闭过渡标记，避免每帧继续做插值运算。
+     */
     private fun resolvePalette(nowNanos: Long, finishTransitions: Boolean) {
         if (paletteTransitioning && !reducedMotion) {
             val raw = ((nowNanos - paletteTransitionStartNanos) / 1_000_000_000f /
@@ -437,6 +543,10 @@ class VisualizerView @JvmOverloads constructor(
         }
     }
 
+    /**
+     * 取当前配色快照。切换配色时以它为新的起点，
+     * 这样连续快速切换也不会从目标色“跳回去”，过渡始终连续。
+     */
     private fun currentPaletteSnapshot(): VisualPalette {
         if (!paletteTransitioning || reducedMotion) return paletteTo
         val raw = ((System.nanoTime() - paletteTransitionStartNanos) / 1_000_000_000f /
@@ -460,16 +570,24 @@ class VisualizerView @JvmOverloads constructor(
         )
     }
 
+    /** 跳过过渡，直接把目标配色写入渲染上下文（减少动效/初始化时使用）。 */
     private fun applyPaletteToContext() {
         renderContext.palette.set(paletteTo)
     }
 
+    /**
+     * 预约下一帧。以下任一情况不预约，从而在后台/不可见/冻结时停止绘制：
+     * - 长按冻结；
+     * - 减少动效（只在外部输入时重绘）；
+     * - 未附着窗口、页面不可见或窗口不可见。
+     */
     private fun scheduleNextFrame() {
         if (frozen || reducedMotion) return
         if (!isAttachedToWindow || !isShown || !windowVisible) return
         postInvalidateOnAnimation()
     }
 
+    /** 统计 FPS（500ms 窗口）与掉帧数（>20ms 记一次）；冻结期间的“慢”不计入掉帧。 */
     private fun updateFrameMetrics(frameMs: Float) {
         fpsFrames++
         val now = SystemClock.elapsedRealtime()
@@ -487,6 +605,10 @@ class VisualizerView @JvmOverloads constructor(
     // 离屏缓冲
     // ---------------------------------------------------------------------
 
+    /**
+     * 获取与目标尺寸匹配的离屏位图；尺寸一致就复用，否则回收旧图后重建。
+     * 分配失败返回 null，调用方会退回全分辨率直绘。
+     */
     private fun ensureOffscreen(targetWidth: Int, targetHeight: Int): Bitmap? {
         val current = offscreenBitmap
         if (current != null &&
@@ -511,6 +633,7 @@ class VisualizerView @JvmOverloads constructor(
         }
     }
 
+    /** 回收离屏位图；档位/尺寸变化、页面销毁时调用，避免占着大块显存。 */
     private fun releaseOffscreen() {
         offscreenCanvas = null
         offscreenBitmap?.recycle()
@@ -521,6 +644,16 @@ class VisualizerView @JvmOverloads constructor(
     // 海报排版
     // ---------------------------------------------------------------------
 
+    /**
+     * 在海报位图上叠排版层。
+     *
+     * 布局全部用高度比例计算，因此 1080×1920 以外尺寸也能保持相同构图：
+     * - 下半屏加黑色渐变遮罩（保证文字在亮色画面上可读）；
+     * - 标题/副标题/元信息从 79.5% 高度开始逐行向下排；
+     * - 91.2% 处画分隔线，底部左右分别是说明文字与品牌字。
+     *
+     * 文本超宽时用 [ellipsize] 截断，绝不溢出安全边距。
+     */
     private fun drawPosterOverlay(
         canvas: Canvas,
         width: Int,
@@ -607,6 +740,7 @@ class VisualizerView @JvmOverloads constructor(
         canvas.drawText("ECHOCANVAS", w - margin, h * 0.950f, brandPaint)
     }
 
+    /** 按当前字体把文本裁到 [maxWidth] 内，超出部分用省略号。 */
     private fun ellipsize(text: String, paint: TextPaint, maxWidth: Float): String =
         TextUtils.ellipsize(text, paint, maxWidth, TextUtils.TruncateAt.END).toString()
 
@@ -616,6 +750,7 @@ class VisualizerView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        // 重置帧间隔，避免把“离开前的最后一帧”当成超长帧。
         lastDrawNanos = 0L
         if (isShown) postInvalidateOnAnimation()
     }
@@ -632,6 +767,7 @@ class VisualizerView @JvmOverloads constructor(
         if (visibility == VISIBLE) postInvalidateOnAnimation()
     }
 
+    /** 窗口可见性变化（App 切后台/回前台）时暂停/恢复自发帧循环。 */
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         windowVisible = visibility == VISIBLE
@@ -639,12 +775,19 @@ class VisualizerView @JvmOverloads constructor(
         if (windowVisible) postInvalidateOnAnimation()
     }
 
+    /** 尺寸变化会改变构图与离屏缓冲尺寸，旧缓冲必须丢弃。 */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         lastDrawNanos = 0L
         releaseOffscreen()
     }
 
+    /**
+     * 手势分发：
+     * - GestureDetector 负责双击重置与长按冻结；
+     * - 本方法自行判断“位移是否够大、是否明显偏水平/垂直”，避免把轻微滑动也当成手势；
+     * - 长按结束后抬手不再触发滑动。
+     */
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val listener = gestureListener ?: return super.onTouchEvent(event)
         gestureDetector.onTouchEvent(event)
@@ -674,6 +817,10 @@ class VisualizerView @JvmOverloads constructor(
         return true
     }
 
+    /**
+     * 判断滑动方向：水平位移占优 → 切画风；垂直占优 → 切配色。
+     * 要求主轴位移至少是另一轴的 1.3 倍，避免斜滑时两个手势来回触发。
+     */
     private fun handleSwipe(event: MotionEvent, listener: GestureListener) {
         val dx = event.x - downX
         val dy = event.y - downY
@@ -685,6 +832,7 @@ class VisualizerView @JvmOverloads constructor(
         }
     }
 
+    /** 结束长按冻结，恢复帧循环。 */
     private fun endLongPress(listener: GestureListener) {
         longPressActive = false
         frozen = false
@@ -698,11 +846,15 @@ class VisualizerView @JvmOverloads constructor(
         return true
     }
 
+    /** 只有 API 33+ 才会走到这里；低版本返回 null，不加载 RuntimeShader。 */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun createAuraShader(): AuraShader = ShaderAura()
 
     private companion object {
+        /** 首帧/冻结后重新起帧时使用的占位帧间隔。 */
         const val DEFAULT_FRAME_MS = 16.6f
+
+        /** 触发滑动的最小位移（dp），避免轻触被误判。 */
         const val SWIPE_THRESHOLD_DP = 48f
     }
 }
