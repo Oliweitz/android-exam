@@ -8,11 +8,12 @@
     <string name="stage_capture">截图</string>
     <string name="stage_workshop">工坊</string>
     <string name="stage_mic">麦克风</string>
-    <string name="stage_source_playing">模拟音频 · 播放声场</string>
-    <string name="stage_source_mic">模拟音频 · 麦克风</string>
+    <string name="stage_source_playing">实时音频 · 播放声场</string>
+    <string name="stage_source_mic">实时音频 · 麦克风</string>
     <string name="stage_capture_saved">已存入作品库</string>
     <string name="stage_capture_failed">保存失败，请重试</string>
     <string name="stage_mic_unavailable">麦克风被占用，稍后再试</string>
+    <string name="stage_mic_permission_hint">需要录音权限才能使用实时频谱与麦克风声场</string>
     <string name="stage_play">播放</string>
     <string name="stage_pause">暂停</string>
     <string name="stage_prev">上一首</string>

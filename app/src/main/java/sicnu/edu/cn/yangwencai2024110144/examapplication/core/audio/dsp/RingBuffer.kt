@@ -42,7 +42,7 @@ class RingBuffer(capacity: Int) {
             readPos += drop
         }
         for (i in 0 until length) {
-            buf[((w + i) and mask).toInt()] = src[offset + i]
+            buf[((w + i) and mask.toLong()).toInt()] = src[offset + i]
         }
         writePos += length
     }
@@ -54,7 +54,7 @@ class RingBuffer(capacity: Int) {
         val n = min(length, avail)
         var r = readPos
         for (i in 0 until n) {
-            dst[offset + i] = buf[((r + i) and mask).toInt()]
+            dst[offset + i] = buf[((r + i) and mask.toLong()).toInt()]
         }
         readPos += n
         return n
@@ -67,7 +67,7 @@ class RingBuffer(capacity: Int) {
         val n = min(length, avail)
         var r = readPos
         for (i in 0 until n) {
-            dst[offset + i] = buf[((r + i) and mask).toInt()]
+            dst[offset + i] = buf[((r + i) and mask.toLong()).toInt()]
         }
         return n
     }

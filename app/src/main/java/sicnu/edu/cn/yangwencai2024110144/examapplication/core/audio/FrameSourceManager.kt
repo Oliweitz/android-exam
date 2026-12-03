@@ -58,6 +58,7 @@ class FrameSourceManager(
 
     @Volatile private var running: Boolean = false
     private var probeJob: Job? = null
+    private var forwardJob: Job? = null
 
     val isMicMode: Boolean
         get() = mode == FrameMode.MICROPHONE
@@ -98,7 +99,7 @@ class FrameSourceManager(
         active?.start()
 
         // 转发帧
-        scope.launch {
+        forwardJob = scope.launch {
             while (isActive && running) {
                 val a = active
                 if (a != null) {
@@ -124,6 +125,8 @@ class FrameSourceManager(
         running = false
         probeJob?.cancel()
         probeJob = null
+        forwardJob?.cancel()
+        forwardJob = null
         stopActive()
     }
 
@@ -142,6 +145,10 @@ class FrameSourceManager(
     }
 
     private fun reProbePlaybackSource() {
+        // 用户中途授予录音权限时，Visualizer 之前绑定失败，这里重新尝试
+        if (!visualizerSource.isAvailable && pendingSessionId > 0) {
+            visualizerSource.attach(pendingSessionId)
+        }
         val best = selectPlaybackSource()
         if (best !== active) {
             stopActive()

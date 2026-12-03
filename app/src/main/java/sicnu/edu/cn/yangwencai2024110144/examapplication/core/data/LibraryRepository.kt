@@ -1,5 +1,6 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.data
 
+import android.net.Uri
 import kotlinx.coroutines.flow.Flow
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Playlist
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
@@ -9,6 +10,10 @@ interface LibraryRepository {
     fun observeFavorites(): Flow<List<Track>>
     fun observePlaylists(): Flow<List<Playlist>>
     suspend fun refreshLibrary(): Result<List<Track>>
+
+    /** 把用户通过系统文件选择器选中的音频加入曲库，返回成功导入的数量。 */
+    suspend fun importTracks(uris: List<Uri>): Result<Int>
+
     suspend fun setFavorite(mediaId: Long, favorite: Boolean)
     suspend fun createPlaylist(name: String): Long
     suspend fun addToPlaylist(playlistId: Long, mediaId: Long)
