@@ -33,6 +33,10 @@ import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.FragmentSet
 import java.io.File
 import java.util.Locale
 
+/**
+ * 设置页：主题、画质、减少动效、权限状态、缓存清理、关于与 Debug 诊断。
+ * 所有设置写入 SettingsRepository，页面本身不保存业务状态。
+ */
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
@@ -96,6 +100,7 @@ class SettingsFragment : Fragment() {
         }
     }
 
+    /** 主题写回设置后立即调用 Application.applyThemeMode，进程内所有页面即时生效。 */
     private fun showThemeDialog() {
         val modes = ThemeMode.entries.toList()
         val labels = modes.map { it.label }.toTypedArray()
@@ -124,6 +129,7 @@ class SettingsFragment : Fragment() {
             .show()
     }
 
+    /** 每次 onResume 都重新查询：用户从系统设置授权返回后能立刻看到最新状态。 */
     private fun updatePermissionStatus() {
         val musicPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Manifest.permission.READ_MEDIA_AUDIO
@@ -184,6 +190,7 @@ class SettingsFragment : Fragment() {
         .filter { it.exists() }
         .sumOf { dir -> dir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
 
+    /** Debug 诊断面板：汇总当前音源、播放、曲库、作品与渲染设置，方便联调定位。 */
     private fun showDiagnostics() {
         viewLifecycleOwner.lifecycleScope.launch {
             val tracks = container.library.refreshLibrary().getOrNull().orEmpty()

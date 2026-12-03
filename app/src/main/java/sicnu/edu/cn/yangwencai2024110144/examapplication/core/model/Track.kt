@@ -4,6 +4,7 @@ package sicnu.edu.cn.yangwencai2024110144.examapplication.core.model
  * 本地曲目。契约见 team-plan 第 6.1 节，字段变更需全员同步。
  */
 data class Track(
+    /** >= 0 为 MediaStore 曲目；< 0 为内置演示曲或用户导入曲目。 */
     val mediaId: Long,
     val uri: String,
     val title: String,

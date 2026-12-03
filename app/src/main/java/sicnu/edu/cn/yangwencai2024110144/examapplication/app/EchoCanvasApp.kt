@@ -4,6 +4,10 @@ import android.app.Application
 import androidx.appcompat.app.AppCompatDelegate
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.ThemeMode
 
+/**
+ * 进程入口：创建全局 AppContainer，并在进程级应用主题。
+ * 答辩要点：依赖装配与主题状态都收敛在 Application，Activity/Fragment 之间不互相持有。
+ */
 class EchoCanvasApp : Application() {
 
     lateinit var container: AppContainer

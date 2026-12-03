@@ -1,6 +1,9 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.model
 
-/** 导航路由常量，供深链与页面跳转复用。 */
+/**
+ * 导航路由常量，供深链与页面跳转复用。
+ * 深链格式 echocanvas://artwork/{id}，需与 nav_main.xml 的 deepLink 声明保持一致。
+ */
 object Routes {
     const val SCHEME = "echocanvas"
 

@@ -7,6 +7,7 @@ enum class ThemeMode(val label: String) {
     DARK("深色")
 }
 
+/** 全局设置快照；onboardingCompleted/lastPresetId 也由仓储统一持久化。 */
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val reducedMotion: Boolean = false,

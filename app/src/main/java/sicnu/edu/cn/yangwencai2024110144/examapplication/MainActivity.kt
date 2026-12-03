@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
             supportFragmentManager.findFragmentById(R.id.nav_host) as NavHostFragment
         val navController = navHostFragment.navController
 
+        // 底部导航与 NavController 双向绑定，Tab 切换与返回栈都交给 Navigation 管理。
         binding.bottomNav.setupWithNavController(navController)
         navController.addOnDestinationChangedListener { _, destination, _ ->
             updateChrome(destination.id)
@@ -71,6 +72,7 @@ class MainActivity : AppCompatActivity() {
         binding.miniPlayer.isVisible = !isOnboarding && destinationId != R.id.nav_stage
     }
 
+    /** 迷你播放器订阅全局播放状态，四个 Tab 与详情页看到的进度/曲目始终一致。 */
     private fun setupMiniPlayer() {
         val playback = container.playback
         binding.miniPlayPause.setOnClickListener { playback.playPause() }

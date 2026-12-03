@@ -29,4 +29,17 @@
     <string name="stage_palette_ocean">深海</string>
     <string name="stage_palette_mono">墨白</string>
     <string name="stage_palette_neon">霓虹</string>
+    <string name="stage_shuffle_off">随机：关</string>
+    <string name="stage_shuffle_on">随机：开</string>
+    <string name="stage_repeat_off">循环：关</string>
+    <string name="stage_repeat_all">循环：列表</string>
+    <string name="stage_repeat_one">循环：单曲</string>
+    <string name="stage_sleep">睡眠定时</string>
+    <string name="stage_sleep_title">睡眠定时</string>
+    <string name="stage_sleep_off">关闭</string>
+    <string name="stage_sleep_15">15 分钟</string>
+    <string name="stage_sleep_30">30 分钟</string>
+    <string name="stage_sleep_60">60 分钟</string>
+    <string name="stage_sleep_started">将在 %1$d 分钟后暂停播放</string>
+    <string name="stage_sleep_cancelled">已取消睡眠定时</string>
 </resources>

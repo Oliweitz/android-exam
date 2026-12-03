@@ -1,5 +1,9 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.model
 
+/**
+ * 视觉契约（team-plan 第 6.2 节）：D 侧只负责传参，不关心渲染实现。
+ * 画风与配色使用枚举而非字符串，避免跨模块拼写错误；所有数值参数统一夹取到 0..1。
+ */
 enum class VisualStyle(val label: String) {
     BREATHING_LINE("呼吸线"),
     SPECTRUM_RIDGE("频谱山"),
