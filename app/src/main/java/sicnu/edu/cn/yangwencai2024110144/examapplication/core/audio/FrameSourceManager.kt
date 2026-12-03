@@ -84,6 +84,7 @@ class FrameSourceManager(
         stopActive()
         active = micSource
         active?.start()
+        forwardFrom(active)
     }
 
     /** 切回播放声场（由 AudioSourceArbiter 触发） */
@@ -93,12 +94,13 @@ class FrameSourceManager(
         stopActive()
         active = selectPlaybackSource()
         active?.start()
+        forwardFrom(active)
     }
 
     /**
      * 启动帧源：
      * 1. 按模式（播放 / 麦克风）选出当前活跃源并启动；
-     * 2. 起一个 60Hz 转发协程，把活跃源的帧搬到本类的 StateFlow；
+     * 2. 把活跃源的每一帧直接转发到本类的 StateFlow；
      * 3. 播放模式下每 5 秒做一次健康检查，源可用性变化时自动切换。
      */
     @Synchronized
@@ -111,18 +113,7 @@ class FrameSourceManager(
             active = selectPlaybackSource()
         }
         active?.start()
-
-        // 转发帧：读取活跃源的最新快照并写入本类 StateFlow，供画布消费
-        forwardJob = scope.launch {
-            while (isActive && running) {
-                val a = active
-                if (a != null) {
-                    val f = a.frames.value
-                    _frames.value = f
-                }
-                delay(16) // ~60Hz 转发
-            }
-        }
+        forwardFrom(active)
 
         // 健康检查：定期探测 Visualizer 是否变可用（切歌 / 权限变化后）
         if (!isMicMode) {
@@ -181,6 +172,25 @@ class FrameSourceManager(
             stopActive()
             active = best
             active?.start()
+            forwardFrom(active)
+        }
+    }
+
+    /**
+     * 把活跃源的帧直接转发到本类 StateFlow。
+     *
+     * 旧实现每 16ms 轮询一次 `active.frames.value`，与音频源自身的 ~60Hz 生产节拍
+     * 互相拍频：有时同一帧被转发两次、有时两帧只来得及转发一帧，
+     * 画布上的波形形状就会偶尔“跳一格”。
+     *
+     * 直接 collect 源的 StateFlow 后，每个新帧恰好转发一次，延迟更低也更均匀。
+     */
+    private fun forwardFrom(source: AudioFrameSource?) {
+        forwardJob?.cancel()
+        forwardJob = null
+        if (source == null) return
+        forwardJob = scope.launch {
+            source.frames.collect { frame -> _frames.value = frame }
         }
     }
 
