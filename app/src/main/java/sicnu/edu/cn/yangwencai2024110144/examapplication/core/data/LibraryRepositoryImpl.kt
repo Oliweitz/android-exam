@@ -1,8 +1,11 @@
 package sicnu.edu.cn.yangwencai2024110144.examapplication.core.data
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioFormats
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.MediaStoreScanner
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Playlist
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
@@ -179,9 +183,13 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
 
     private fun readTrackMeta(uri: Uri): Track? {
         val retriever = MediaMetadataRetriever()
+        val displayName = queryDisplayName(uri)
         return try {
             retriever.setDataSource(appContext, uri)
+            // 标签缺失时优先用 SAF 文件名（比 lastPathSegment 中的 document id 可读），
+            // 再退回原始路径。
             val title = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
+                ?: AudioFormats.titleFromName(displayName)
                 ?: uri.lastPathSegment
                 ?: "未命名音频"
             val artist = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
@@ -197,11 +205,61 @@ class LibraryRepositoryImpl(context: Context) : LibraryRepository {
                 durationMs = duration
             )
         } catch (_: Throwable) {
-            null
+            // 部分设备读不出 Ogg/Opus 的元数据，但 Media3 仍能正常解码播放。
+            // 对 OGG 家族用文件名兜底，避免用户选完文件后曲库毫无变化；
+            // 其他格式保持原有行为（坏文件不进入曲库）。
+            oggFallbackTrack(uri, displayName)
         } finally {
             runCatching { retriever.release() }
         }
     }
+
+    /**
+     * OGG 元数据读取失败时的兜底曲目：
+     * 标题取文件名，时长尽量用 [MediaExtractor] 补齐，失败就记 0
+     * （真正开始播放后，ExoPlayer 会给出准确的时长）。
+     */
+    private fun oggFallbackTrack(uri: Uri, displayName: String?): Track? {
+        val mime = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
+        val name = displayName ?: uri.lastPathSegment
+        if (!AudioFormats.isOgg(name, mime)) return null
+        val fallbackName = name ?: return null
+        return Track(
+            mediaId = nextImportedId(uri),
+            uri = uri.toString(),
+            title = AudioFormats.titleFromName(fallbackName) ?: "未命名音频",
+            artist = null,
+            album = null,
+            durationMs = readDurationFallback(uri)
+        )
+    }
+
+    /** 通过系统文件选择器导入时，用 OpenableColumns 拿到用户看到的文件名。 */
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        appContext.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+    /** 元数据读取失败时用 MediaExtractor 再试一次时长；结果单位微秒，这里转毫秒。 */
+    private fun readDurationFallback(uri: Uri): Long = runCatching {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(appContext, uri, null)
+            if (extractor.trackCount <= 0) return@runCatching 0L
+            val format = extractor.getTrackFormat(0)
+            if (!format.containsKey(MediaFormat.KEY_DURATION)) return@runCatching 0L
+            (format.getLong(MediaFormat.KEY_DURATION) / 1000L).coerceAtLeast(0L)
+        } finally {
+            extractor.release()
+        }
+    }.getOrDefault(0L)
 
     /**
      * 导入歌曲的 id：基于 URI 哈希生成，稳定且不与 MediaStore 的正数 id 冲突；
