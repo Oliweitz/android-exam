@@ -27,6 +27,7 @@ import com.google.android.material.snackbar.Snackbar
 import kotlinx.coroutines.launch
 import sicnu.edu.cn.yangwencai2024110144.examapplication.R
 import sicnu.edu.cn.yangwencai2024110144.examapplication.app.container
+import sicnu.edu.cn.yangwencai2024110144.examapplication.core.audio.AudioFormats
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Playlist
 import sicnu.edu.cn.yangwencai2024110144.examapplication.core.model.Track
 import sicnu.edu.cn.yangwencai2024110144.examapplication.databinding.DialogPlaylistNameBinding
@@ -104,7 +105,11 @@ class LibraryFragment : Fragment() {
         }
         binding.btnPlayAll.setOnClickListener { viewModel.playAll() }
         binding.btnLibraryDemo.setOnClickListener { viewModel.playDemo() }
-        binding.btnLibraryImport.setOnClickListener { pickAudio.launch(arrayOf("audio/*")) }
+        // 除了 audio/*，还要列出 OGG 的 MIME 别名：部分文件管理器会把 .ogg
+        // 标成 application/ogg，只过滤 audio/* 时这些文件不会出现在选择器里。
+        binding.btnLibraryImport.setOnClickListener {
+            pickAudio.launch(AudioFormats.PICKER_MIME_TYPES)
+        }
         binding.btnCreatePlaylist.setOnClickListener { showCreatePlaylistDialog() }
         // 筛选只更新 ViewModel 状态，列表由 combine(曲库, 收藏, 搜索词, 筛选) 自动重算。
         binding.filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
